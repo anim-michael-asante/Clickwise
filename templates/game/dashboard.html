@@ -61,6 +61,183 @@
       </article>
     </section>
 
+    <div class="team-league-grid">
+      <section class="panel teams-panel" aria-labelledby="teams-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Workspace organization</p>
+            <h2 id="teams-heading">Teams</h2>
+          </div>
+          <span class="panel-count">{{ team_rows|length }} team{{ team_rows|length|pluralize }}</span>
+        </div>
+
+        {% if join_code_reveal %}
+          <div class="join-code-notice" role="status" aria-live="polite">
+            <div>
+              <strong>New join code for {{ join_code_reveal.team.name }}</strong>
+              <p>Copy this code now. It will only be shown once.</p>
+            </div>
+            <code>{{ join_code_reveal.code }}</code>
+          </div>
+        {% endif %}
+
+        {% if organization %}
+          <form class="team-create-form" method="post" action="{% url 'game:team-create' %}">
+            {% csrf_token %}
+            <div class="team-field">
+              <label for="{{ create_team_form.name.id_for_label }}">Create a team</label>
+              {{ create_team_form.name }}
+              {% for error in create_team_form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <button class="primary-button" type="submit" data-loading-text="Saving…">Create team</button>
+          </form>
+
+          {% if messages %}
+            <div class="team-feedback" role="status" aria-live="polite">
+              {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+            </div>
+          {% endif %}
+
+          {% if team_rows %}
+            <div class="team-list" aria-label="Your teams">
+              {% for row in team_rows %}
+                <article class="team-row">
+                  <form class="team-edit-form" method="post" action="{% url 'game:team-edit' row.team.pk %}">
+                    {% csrf_token %}
+                    <div class="team-edit-heading">
+                      <span class="team-member-count">{{ row.team.memberships.count }} member{{ row.team.memberships.count|pluralize }}</span>
+                    </div>
+                    <div class="team-field">
+                      <label for="{{ row.form.name.id_for_label }}">Team name</label>
+                      {{ row.form.name }}
+                      {% for error in row.form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                    </div>
+                    <label class="team-visibility-toggle" for="{{ row.form.league_hidden.id_for_label }}">
+                      {{ row.form.league_hidden }}
+                      <span>Hide this team’s league from participants</span>
+                    </label>
+                    <button class="secondary-button" type="submit" data-loading-text="Saving…">Save team</button>
+                  </form>
+                  <form class="team-code-form" method="post" action="{% url 'game:team-join-code-reset' row.team.pk %}">
+                    {% csrf_token %}
+                    <button class="text-button" type="submit" data-loading-text="Generating…">{% if row.has_join_code %}Reset join code{% else %}Generate join code{% endif %}</button>
+                  </form>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state team-empty-state">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/><path d="M19 8h4M21 6v4"/></svg>
+              <h3>No teams yet</h3>
+              <p>Create your first team above. Teams will appear here when saved.</p>
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="empty-state team-empty-state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M5 5v14h14V5M9 10h6M9 14h6"/></svg>
+            <h3>No workspace assigned</h3>
+            <p>This staff account needs an active admin workspace before it can manage teams.</p>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel league-panel" aria-labelledby="leaderboard-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Participant view</p>
+            <h2 id="leaderboard-heading">League table</h2>
+          </div>
+          {% if selected_team %}
+            <span class="panel-count">{{ selected_team.name }}</span>
+            <form class="leaderboard-reset-form" method="post" action="{% url 'game:leaderboard-reset-weekly' %}" data-confirm-submit="Reset this team’s weekly points? Past attempts will be kept.">
+              {% csrf_token %}
+              <input type="hidden" name="team" value="{{ selected_team.pk }}">
+              <button class="text-button" type="submit" data-loading-text="Resetting…">Reset week</button>
+            </form>
+          {% endif %}
+        </div>
+
+        {% if team_rows %}
+          <form class="leaderboard-filter" method="get" action="{% url 'game:dashboard' %}">
+            <label for="leaderboard-team">Team</label>
+            <select id="leaderboard-team" name="team">
+              {% for row in team_rows %}
+                <option value="{{ row.team.pk }}"{% if selected_team.pk == row.team.pk %} selected{% endif %}>{{ row.team.name }}</option>
+              {% endfor %}
+            </select>
+            <button class="secondary-button" type="submit">View</button>
+          </form>
+        {% endif %}
+
+        {% if not organization %}
+          <div class="empty-state league-empty-state">
+            <h3>Workspace needed</h3>
+            <p>Assign an active admin workspace to this account to set up league boards.</p>
+          </div>
+        {% elif not team_rows %}
+          <div class="empty-state league-empty-state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 7H4v2a4 4 0 0 0 4 4M17 7h3v2a4 4 0 0 1-4 4"/></svg>
+            <h3>League boards are ready</h3>
+            <p>Create a team to set up its participant leaderboard.</p>
+          </div>
+        {% elif selected_team.league_hidden %}
+          <div class="empty-state league-empty-state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.2 0 8.5 5.5 8.5 7a9.6 9.6 0 0 1-2.1 3.3M6.2 6.2C3.8 7.8 2 10.7 2 12c0 1.5 3.3 7 10 7 1.2 0 2.3-.2 3.3-.6"/></svg>
+            <h3>League hidden</h3>
+            <p>This team’s league is hidden from participants. Turn it back on in team settings to show the boards.</p>
+          </div>
+        {% else %}
+          <div class="leaderboard-columns">
+            <section class="leaderboard-board" aria-labelledby="all-time-heading">
+              <div class="leaderboard-board-heading">
+                <div>
+                  <h3 id="all-time-heading">All-time</h3>
+                  <p>One point per correct answer</p>
+                </div>
+              </div>
+              {% if leaderboard_rows %}
+                <div class="leaderboard-table-wrap">
+                  <table class="leaderboard-table">
+                    <thead><tr><th scope="col">Rank</th><th scope="col">Display name</th><th scope="col">Points</th></tr></thead>
+                    <tbody>
+                      {% for entry in leaderboard_rows %}
+                        <tr><td>{{ entry.rank }}</td><td>{{ entry.display_name }}</td><td>{{ entry.points }}</td></tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <p class="leaderboard-empty">No scores yet. Participants will appear after submitting answers.</p>
+              {% endif %}
+            </section>
+
+            <section class="leaderboard-board" aria-labelledby="weekly-heading">
+              <div class="leaderboard-board-heading">
+                <div>
+                  <h3 id="weekly-heading">This week</h3>
+                  <p>Resets every Monday{% if weekly_reset_at %}; last reset {{ weekly_reset_at|date:"M j, P" }}{% endif %}</p>
+                </div>
+              </div>
+              {% if weekly_leaderboard_rows %}
+                <div class="leaderboard-table-wrap">
+                  <table class="leaderboard-table">
+                    <thead><tr><th scope="col">Rank</th><th scope="col">Display name</th><th scope="col">Points</th></tr></thead>
+                    <tbody>
+                      {% for entry in weekly_leaderboard_rows %}
+                        <tr><td>{{ entry.rank }}</td><td>{{ entry.display_name }}</td><td>{{ entry.points }}</td></tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <p class="leaderboard-empty">No scores this week yet. Participants will appear after submitting answers.</p>
+              {% endif %}
+            </section>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+
   </div>
 
   <section class="panel coming-soon-view" data-coming-soon-view aria-labelledby="coming-soon-heading" hidden>

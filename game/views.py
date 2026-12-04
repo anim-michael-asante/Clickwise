@@ -1,19 +1,30 @@
 from datetime import datetime, time, timedelta
 from functools import wraps
+import hashlib
+import secrets
+import string
 
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import Coalesce, TruncDate
-from django.shortcuts import render
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from .forms import TeamEditForm, TeamForm
 from .models import (
     AttemptRedFlag,
     OrganizationMembership,
     Scenario,
     ScenarioAttempt,
+    Team,
     TrainingRound,
+    WeeklyLeaderboardReset,
 )
 
 
@@ -269,14 +280,238 @@ def _dashboard_context(user):
 @staff_required
 def dashboard(request):
     organization, stats, dashboard_data = _dashboard_context(request.user)
-    return render(request, 'game/dashboard.html', {
+    return _dashboard_response(
+        request,
+        organization,
+        stats,
+        create_form=TeamForm(organization=organization) if organization else None,
+    )
+
+
+def _admin_organization(user):
+    membership = (
+        OrganizationMembership.objects
+        .filter(
+            user=user,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        .select_related('organization__plan')
+        .order_by('organization__name', 'organization_id')
+        .first()
+    )
+    if membership is None:
+        raise Http404
+    return membership.organization
+
+
+def _leaderboard_rows(organization, team, since=None):
+    memberships = OrganizationMembership.objects.filter(
+        organization=organization,
+        role=OrganizationMembership.Role.PARTICIPANT,
+        is_active=True,
+    )
+    if team is not None:
+        memberships = memberships.filter(team_assignments__team=team)
+    memberships = list(memberships.select_related('user').distinct())
+    if not memberships:
+        return []
+
+    scores = ScenarioAttempt.objects.filter(
+        training_round__membership_id__in=[membership.pk for membership in memberships],
+        training_round__membership__organization=organization,
+    )
+    if since is not None:
+        scores = scores.filter(submitted_at__gte=since)
+    points_by_membership = dict(
+        scores.values('training_round__membership_id')
+        .annotate(points=Count('pk', filter=Q(answer=F('scenario__kind'))))
+        .values_list('training_round__membership_id', 'points')
+    )
+
+    entries = [
+        {
+            'display_name': membership.user.get_full_name().strip()
+            or membership.user.get_username(),
+            'points': points_by_membership[membership.pk],
+        }
+        for membership in memberships
+        if membership.pk in points_by_membership
+    ]
+    entries.sort(key=lambda entry: (-entry['points'], entry['display_name'].casefold()))
+    previous_points = None
+    rank = 0
+    for index, entry in enumerate(entries, start=1):
+        if entry['points'] != previous_points:
+            rank = index
+            previous_points = entry['points']
+        entry['rank'] = rank
+    return entries
+
+
+def _dashboard_response(
+    request,
+    organization,
+    stats,
+    create_form=None,
+    edit_forms=None,
+    selected_team=None,
+):
+    teams = list(Team.objects.filter(organization=organization).order_by('name', 'pk')) if organization else []
+    selected_team_id = request.GET.get('team')
+    if selected_team_id:
+        selected_team = next(
+            (team for team in teams if str(team.pk) == selected_team_id),
+            None,
+        )
+        if selected_team is None and teams:
+            selected_team = teams[0]
+    elif selected_team is None and teams:
+        selected_team = teams[0]
+
+    if selected_team and selected_team not in teams:
+        selected_team = None
+
+    rows = []
+    weekly_rows = []
+    reset_at = None
+    if organization and selected_team:
+        reset_at = (
+            WeeklyLeaderboardReset.objects
+            .filter(team=selected_team)
+            .order_by('-reset_at')
+            .values_list('reset_at', flat=True)
+            .first()
+        )
+        now = timezone.localtime()
+        week_start = timezone.make_aware(
+            datetime.combine(now.date() - timedelta(days=now.weekday()), time.min),
+            timezone.get_current_timezone(),
+        )
+        weekly_start = max(week_start, reset_at) if reset_at else week_start
+        if not selected_team.league_hidden:
+            rows = _leaderboard_rows(organization, selected_team)
+            weekly_rows = _leaderboard_rows(organization, selected_team, weekly_start)
+
+    edit_forms = edit_forms or {}
+    team_rows = [
+        {
+            'team': team,
+            'form': edit_forms.get(
+                team.pk,
+                TeamEditForm(instance=team, organization=organization),
+            ),
+            'has_join_code': bool(team.join_code_digest),
+        }
+        for team in teams
+    ]
+    reveal = request.session.pop('team_join_code_reveal', None)
+    if reveal:
+        revealed_team = next(
+            (team for team in teams if team.pk == reveal.get('team_id')),
+            None,
+        )
+        if revealed_team:
+            reveal = {'team': revealed_team, 'code': reveal.get('code', '')}
+        else:
+            reveal = None
+
+    response = render(request, 'game/dashboard.html', {
         'active_section': 'dashboard',
         'display_name': _display_name(request.user),
         'greeting': _greeting(),
         'organization': organization,
         'stats': stats,
-        'dashboard_data': dashboard_data,
+        'create_team_form': create_form or (
+            TeamForm(organization=organization) if organization else None
+        ),
+        'team_rows': team_rows,
+        'selected_team': selected_team,
+        'leaderboard_rows': rows,
+        'weekly_leaderboard_rows': weekly_rows,
+        'weekly_reset_at': reset_at,
+        'join_code_reveal': reveal,
     })
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def _dashboard_redirect(team=None):
+    url = reverse('game:dashboard')
+    if team is not None:
+        url = f'{url}?team={team.pk}'
+    return redirect(url)
+
+
+@staff_required
+@require_POST
+def create_team(request):
+    organization = _admin_organization(request.user)
+    form = TeamForm(request.POST, organization=organization)
+    if form.is_valid():
+        with transaction.atomic():
+            team = form.save(commit=False)
+            team.organization = organization
+            team.save()
+        messages.success(request, 'Team created.')
+        return _dashboard_redirect(team)
+
+    dashboard_organization, stats, _ = _dashboard_context(request.user)
+    return _dashboard_response(request, dashboard_organization, stats, create_form=form)
+
+
+@staff_required
+@require_POST
+def edit_team(request, team_id):
+    organization = _admin_organization(request.user)
+    team = get_object_or_404(Team, pk=team_id, organization=organization)
+    form = TeamEditForm(request.POST, instance=team, organization=organization)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Team settings saved.')
+        return _dashboard_redirect(team)
+
+    dashboard_organization, stats, _ = _dashboard_context(request.user)
+    return _dashboard_response(
+        request,
+        dashboard_organization,
+        stats,
+        edit_forms={team.pk: form},
+        selected_team=team,
+    )
+
+
+@staff_required
+@require_POST
+def reset_team_join_code(request, team_id):
+    organization = _admin_organization(request.user)
+    team = get_object_or_404(Team, pk=team_id, organization=organization)
+    code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
+    team.join_code_digest = hashlib.sha256(code.encode('ascii')).hexdigest()
+    team.save(update_fields=('join_code_digest',))
+    request.session['team_join_code_reveal'] = {
+        'team_id': team.pk,
+        'code': code,
+    }
+    request.session.modified = True
+    return _dashboard_redirect(team)
+
+
+@staff_required
+@require_POST
+def reset_weekly_leaderboard(request):
+    organization = _admin_organization(request.user)
+    team = get_object_or_404(
+        Team,
+        pk=request.POST.get('team'),
+        organization=organization,
+    )
+    WeeklyLeaderboardReset.objects.create(
+        team=team,
+        reset_by=request.user,
+    )
+    messages.success(request, f'This week’s leaderboard for {team.name} has been reset.')
+    return _dashboard_redirect(team)
 
 
 @staff_required

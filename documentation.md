@@ -130,27 +130,22 @@ is configured.
 ## Admin Dashboard
 
 - The staff-only dashboard is routed at `/dashboard/` and rendered from
-  `templates/game/`. Its cards, scenario list, activity rows, and charts are
-  populated from normalized database records; no sample training records are
-  seeded or embedded in JavaScript.
+  `templates/game/`. Its metric cards remain above the Teams and League Table
+  sections. No sample teams, members, scores, or join codes are seeded.
 - Dashboard queries require an active admin membership and scope records to
   that organization. A staff user without one sees zero counts and real empty
   states. If a staff user administers multiple organizations, the first by
   organization name is currently selected.
-- Participant and seat counts use active memberships. Scenario totals and
-  average response times are derived from scenarios and attempts. Correct and
-  missed totals are derived from submitted answers; completed rounds drive the
-  participation chart. Missed-flag percentages are calculated separately for
-  the current and previous calendar month.
-- Dashboard data is serialized with Django's `json_script` filter. Charts use
-  inline SVG; icons are inline SVG. Dynamic content is written with
-  `textContent`; no remote icon script, executable inline script, inline style,
-  or `innerHTML` rendering is used.
-- Search filters scenarios and recent activity; period selectors and scenario
-  tabs update their content locally. Actions that are not implemented show a
-  toast or a shared Coming Soon view.
-- Loading skeletons, zero-value styling, tab-specific empty states, search
-  no-results states, chart empty/error states, keyboard focus, disabled styles,
+- Staff can create and rename teams, generate or reset join codes, and hide a
+  team’s league. Join codes are stored as SHA-256 digests and the raw code is
+  shown once to the administrator after generation.
+- Leaderboard points are derived from submitted answers: each correct answer
+  earns one point. The all-time and current-week boards show rank, display name,
+  and points. A per-team weekly reset records a timestamp and keeps attempt
+  history intact.
+- Dashboard tables show real records and empty states only. The participant
+  flow for joining a team with a code is not implemented yet.
+- Loading states, inline validation, keyboard focus, disabled styles,
   reduced-motion behavior, and mobile sidebar navigation are included.
 - The sidebar becomes an off-canvas drawer below 1024px. Dashboard layout checks
   target 375px, 768px, 1280px, and 1920px.

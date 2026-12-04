@@ -85,6 +85,8 @@ class Team(models.Model):
         related_name='teams',
     )
     name = models.CharField(max_length=100)
+    join_code_digest = models.CharField(max_length=64, blank=True)
+    league_hidden = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -98,6 +100,29 @@ class Team(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class WeeklyLeaderboardReset(models.Model):
+    team = models.ForeignKey(
+        Team,
+        on_delete=models.CASCADE,
+        related_name='weekly_leaderboard_resets',
+    )
+    reset_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='weekly_leaderboard_resets',
+    )
+    reset_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-reset_at',)
+        indexes = [
+            models.Index(
+                fields=('team', '-reset_at'),
+                name='weekly_reset_team_date_idx',
+            ),
+        ]
 
 
 class TeamMembership(models.Model):
