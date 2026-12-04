@@ -1,6 +1,10 @@
 document.querySelectorAll("[data-stat-card]").forEach((card) => {
   if (Number(card.dataset.statValue) === 0) {
     card.dataset.zero = "true";
+    const number = card.querySelector("[data-stat-number]");
+    if (number) {
+      number.dataset.zeroLabel = card.dataset.zeroLabel || "No activity yet";
+    }
   }
   card.removeAttribute("aria-busy");
 });

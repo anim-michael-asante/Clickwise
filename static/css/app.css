@@ -508,6 +508,73 @@ svg {
   margin-bottom: var(--space-3);
 }
 
+.workspace-create-form {
+  display: grid;
+  width: min(100%, 360px);
+  gap: var(--space-2);
+  margin: var(--space-3) auto 0;
+  text-align: left;
+}
+
+.workspace-create-form .primary-button {
+  justify-self: start;
+}
+
+.stat-supporting-copy {
+  margin: var(--space-2) 0 0;
+  font-size: 11px;
+}
+
+.dashboard-user-create {
+  margin-top: var(--space-2);
+  font-size: 11px;
+}
+
+.dashboard-user-create summary {
+  width: fit-content;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dashboard-user-create form {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  text-align: left;
+}
+
+.dashboard-user-hint {
+  margin: 0;
+  color: rgb(255 255 255 / 0.86);
+  font-size: 10px;
+}
+
+.dashboard-user-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.dashboard-user-create .team-field label {
+  color: rgb(255 255 255 / 0.92);
+}
+
+.dashboard-user-create .team-field input {
+  min-height: 40px;
+}
+
+.dashboard-user-create .field-error {
+  color: #FFE5E5;
+}
+
+.dashboard-user-create .helptext {
+  color: rgb(255 255 255 / 0.82);
+  font-size: 10px;
+}
+
 .leaderboard-reset-form {
   margin-left: auto;
 }
@@ -861,7 +928,7 @@ svg {
   display: block;
   margin-top: var(--space-1);
   color: currentColor;
-  content: "No activity yet";
+  content: attr(data-zero-label);
   font-family: "DM Sans", sans-serif;
   font-size: 11px;
   font-weight: 500;
@@ -1827,6 +1894,12 @@ select:disabled {
   }
 
   .leaderboard-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1600px) {
+  .dashboard-user-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

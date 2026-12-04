@@ -1,6 +1,95 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
+from disposable_email import is_disposable
 
-from .models import Team
+from .models import Organization, OrganizationMembership, Team
+
+User = get_user_model()
+
+
+class WorkspaceForm(forms.ModelForm):
+    class Meta:
+        model = Organization
+        fields = ('name',)
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'maxlength': 180,
+                'autocomplete': 'organization',
+            }),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if not name:
+            raise forms.ValidationError('Enter a workspace name.')
+        return name
+
+
+class DashboardParticipantForm(UserCreationForm):
+    first_name = forms.CharField(max_length=150)
+    middle_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150)
+    email = forms.EmailField(max_length=254)
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('first_name', 'last_name', 'username', 'email')
+
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        if not value:
+            raise forms.ValidationError('Enter a first name.')
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        if not value:
+            raise forms.ValidationError('Enter a last name.')
+        return value
+
+    def clean_middle_name(self):
+        return self.cleaned_data['middle_name'].strip()
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip().lower()
+        if User._default_manager.filter(username__iexact=username).exists():
+            raise forms.ValidationError('That username is already taken.')
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip()
+        if is_disposable(email):
+            raise forms.ValidationError(
+                'Use a permanent email address. Temporary email addresses are not accepted.'
+            )
+        if User._default_manager.filter(email__iexact=email).exists():
+            raise forms.ValidationError('That email address is already in use.')
+        return email
+
+
+class ExistingUserChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, user):
+        display_name = user.get_full_name().strip() or user.get_username()
+        return f'{display_name} (@{user.get_username()})'
+
+
+class ExistingParticipantForm(forms.Form):
+    user = ExistingUserChoiceField(
+        queryset=User._default_manager.none(),
+        label='Unassigned account',
+        empty_label='Choose an account',
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        assigned_user_ids = OrganizationMembership.objects.values('user_id')
+        self.fields['user'].queryset = (
+            User._default_manager
+            .filter(is_active=True, is_staff=False, is_superuser=False)
+            .exclude(pk__in=assigned_user_ids)
+            .order_by('username', 'pk')
+        )
 
 
 class TeamForm(forms.ModelForm):

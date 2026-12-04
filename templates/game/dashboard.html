@@ -7,7 +7,7 @@
 <div class="dashboard-page">
   <div class="dashboard-content" data-dashboard-content>
     <section class="stat-grid" aria-label="Key account metrics">
-      <article class="stat-card stat-card-participants" data-stat-card data-stat-value="{{ stats.total_users }}">
+      <article class="stat-card stat-card-participants" data-stat-card data-stat-value="{{ stats.total_users }}" data-zero-label="No users yet">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Total Users</p>
@@ -15,9 +15,49 @@
           </div>
           <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </div>
+        {% if organization %}
+          <div class="stat-divider"></div>
+          <div class="stat-footer"><span>Joined this month</span><strong>{{ stats.new_users }}</strong></div>
+          <details class="dashboard-user-create"{% if participant_form.errors %} open{% endif %}>
+            <summary>Add a new user</summary>
+            <form method="post" action="{% url 'game:user-create' %}">
+              {% csrf_token %}
+              <p class="dashboard-user-hint">Set the account’s initial password. No email invitation is sent.</p>
+              {% if participant_form.non_field_errors %}<div class="field-error">{{ participant_form.non_field_errors }}</div>{% endif %}
+              <div class="dashboard-user-fields">
+                {% for field in participant_form %}
+                  <div class="team-field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}
+                    {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endfor %}
+              </div>
+              <button class="primary-button" type="submit" data-loading-text="Addingâ€¦">Add user</button>
+            </form>
+          </details>
+          {% if available_existing_user_count %}
+            <details class="dashboard-user-create"{% if existing_participant_form.errors %} open{% endif %}>
+              <summary>Add an existing account</summary>
+              <form method="post" action="{% url 'game:user-attach' %}">
+                {% csrf_token %}
+                {% if existing_participant_form.non_field_errors %}<div class="field-error">{{ existing_participant_form.non_field_errors }}</div>{% endif %}
+                <div class="team-field">
+                  <label for="{{ existing_participant_form.user.id_for_label }}">{{ existing_participant_form.user.label }}</label>
+                  {{ existing_participant_form.user }}
+                  {% for error in existing_participant_form.user.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+                <button class="primary-button" type="submit" data-loading-text="Addingâ€¦">Add account</button>
+              </form>
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="stat-supporting-copy">Sign-up totals come from registered accounts. Create a workspace below to manage users and teams.</p>
+        {% endif %}
       </article>
 
-      <article class="stat-card stat-card-scenarios" data-stat-card data-stat-value="{{ stats.scenarios }}">
+      <article class="stat-card stat-card-scenarios" data-stat-card data-stat-value="{{ stats.scenarios }}" data-zero-label="No scenarios yet">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Scenarios</p>
@@ -30,7 +70,7 @@
         <div class="stat-footer"><span>Legitimate</span><strong>{{ stats.legitimate_scenarios }}</strong></div>
       </article>
 
-      <article class="stat-card stat-card-rounds" data-stat-card data-stat-value="{{ stats.rounds }}">
+      <article class="stat-card stat-card-rounds" data-stat-card data-stat-value="{{ stats.rounds }}" data-zero-label="No rounds played yet">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Rounds Played</p>
@@ -43,16 +83,16 @@
         <div class="stat-footer"><span>Missed</span><strong>{{ stats.missed }}</strong></div>
       </article>
 
-      <article class="stat-card stat-card-new-users" data-stat-card data-stat-value="{{ stats.new_users }}">
+      <article class="stat-card stat-card-new-users" data-stat-card data-stat-value="{{ stats.leagues_created }}" data-zero-label="No leagues created yet">
         <div class="stat-card-heading">
           <div>
-            <p class="stat-label">New Users</p>
-            <p class="stat-number" data-stat-number>{{ stats.new_users }}</p>
+            <p class="stat-label">League Created</p>
+            <p class="stat-number" data-stat-number>{{ stats.leagues_created }}</p>
           </div>
-          <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>
+          <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 7H4v2a4 4 0 0 0 4 4M17 7h3v2a4 4 0 0 1-4 4"/></svg>
         </div>
         <div class="stat-divider"></div>
-        <div class="stat-footer"><span>Joined this month</span><strong>{{ stats.new_users }}</strong></div>
+        <div class="stat-footer"><span>Team league boards</span><strong>{{ stats.leagues_created }}</strong></div>
       </article>
     </section>
 
@@ -130,8 +170,18 @@
         {% else %}
           <div class="empty-state team-empty-state">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M5 5v14h14V5M9 10h6M9 14h6"/></svg>
-            <h3>No workspace assigned</h3>
-            <p>This staff account needs an active admin workspace before it can manage teams.</p>
+            <h3>Create a workspace</h3>
+            <p>This adds an admin workspace to this account. You can then add users and teams.</p>
+            <form class="workspace-create-form" method="post" action="{% url 'game:workspace-create' %}">
+              {% csrf_token %}
+              {% if workspace_form.non_field_errors %}<div class="field-error">{{ workspace_form.non_field_errors }}</div>{% endif %}
+              <div class="team-field">
+                <label for="{{ workspace_form.name.id_for_label }}">Workspace name</label>
+                {{ workspace_form.name }}
+                {% for error in workspace_form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+              </div>
+              <button class="primary-button" type="submit" data-loading-text="Creatingâ€¦">Create workspace</button>
+            </form>
           </div>
         {% endif %}
       </section>

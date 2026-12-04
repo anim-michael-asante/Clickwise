@@ -4,10 +4,11 @@ import hashlib
 import secrets
 import string
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import Coalesce, TruncDate
 from django.http import Http404
@@ -16,16 +17,28 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import TeamEditForm, TeamForm
+from accounts.models import UserProfile
+
+from .forms import (
+    DashboardParticipantForm,
+    ExistingParticipantForm,
+    TeamEditForm,
+    TeamForm,
+    WorkspaceForm,
+)
 from .models import (
     AttemptRedFlag,
+    Organization,
     OrganizationMembership,
+    Plan,
     Scenario,
     ScenarioAttempt,
     Team,
     TrainingRound,
     WeeklyLeaderboardReset,
 )
+
+User = get_user_model()
 
 
 SECTION_DETAILS = {
@@ -140,6 +153,10 @@ def _dashboard_context(user):
     stats = {
         'total_users': 0,
         'new_users': 0,
+        'leagues_created': 0,
+        'participants': 0,
+        'participants_added': 0,
+        'seats_used': 0,
         'scenarios': 0,
         'phishing_scenarios': 0,
         'legitimate_scenarios': 0,
@@ -147,6 +164,16 @@ def _dashboard_context(user):
         'correct': 0,
         'missed': 0,
     }
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    signup_users = User._default_manager.filter(is_staff=False, is_superuser=False)
+    stats.update({
+        'total_users': signup_users.count(),
+        'new_users': signup_users.filter(
+            date_joined__gte=_day_start(month_start),
+            date_joined__lt=_day_start(today + timedelta(days=1)),
+        ).count(),
+    })
     data = {
         'scenarios': [],
         'recent_activity': [],
@@ -156,20 +183,23 @@ def _dashboard_context(user):
     if organization is None:
         return organization, stats, data
 
-    today = timezone.localdate()
-    month_start = today.replace(day=1)
     previous_month_end = month_start - timedelta(days=1)
     previous_month_start = previous_month_end.replace(day=1)
     memberships = OrganizationMembership.objects.filter(
         organization=organization,
         is_active=True,
     )
+    month_start_at = _day_start(month_start)
+    tomorrow_start_at = _day_start(today + timedelta(days=1))
+    participants = memberships.filter(role=OrganizationMembership.Role.PARTICIPANT)
     stats.update({
-        'total_users': memberships.count(),
-        'new_users': memberships.filter(
-            joined_at__gte=_day_start(month_start),
-            joined_at__lt=_day_start(today + timedelta(days=1)),
+        'participants': participants.count(),
+        'participants_added': participants.filter(
+            joined_at__gte=month_start_at,
+            joined_at__lt=tomorrow_start_at,
         ).count(),
+        'seats_used': memberships.count(),
+        'leagues_created': Team.objects.filter(organization=organization).count(),
     })
 
     scenario_rows = (
@@ -283,6 +313,158 @@ def dashboard(request):
         organization,
         stats,
         create_form=TeamForm(organization=organization) if organization else None,
+        workspace_form=WorkspaceForm() if organization is None else None,
+        participant_form=DashboardParticipantForm() if organization else None,
+    )
+
+
+@staff_required
+@require_POST
+def create_workspace(request):
+    if OrganizationMembership.objects.filter(
+        user=request.user,
+        role=OrganizationMembership.Role.ADMIN,
+        is_active=True,
+    ).exists():
+        messages.info(request, 'This account already has an admin workspace.')
+        return redirect('game:dashboard')
+
+    form = WorkspaceForm(request.POST)
+    if not form.is_valid():
+        _, stats, _ = _dashboard_context(request.user)
+        return _dashboard_response(
+            request,
+            None,
+            stats,
+            workspace_form=form,
+        )
+
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)
+        existing_admin_membership = OrganizationMembership.objects.filter(
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN,
+            is_active=True,
+        ).exists()
+        if existing_admin_membership:
+            messages.info(request, 'This account already has an admin workspace.')
+            return redirect('game:dashboard')
+
+        plan = Plan.objects.filter(code='free', is_active=True).first()
+        if plan is None:
+            form.add_error(None, 'No active Free plan is available for a workspace.')
+            _, stats, _ = _dashboard_context(request.user)
+            return _dashboard_response(
+                request,
+                None,
+                stats,
+                workspace_form=form,
+            )
+
+        organization = form.save(commit=False)
+        organization.plan = plan
+        organization.created_by = request.user
+        organization.save()
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN,
+            is_active=True,
+        )
+
+    messages.success(request, 'Workspace created. You can now add users and teams.')
+    return redirect('game:dashboard')
+
+
+@staff_required
+@require_POST
+def create_participant(request):
+    organization = _admin_organization(request.user)
+    form = DashboardParticipantForm(request.POST)
+    if _workspace_member_limit_reached(organization):
+        form.add_error(None, 'This workspace has reached its member limit.')
+        _, stats, _ = _dashboard_context(request.user)
+        return _dashboard_response(
+            request,
+            organization,
+            stats,
+            participant_form=form,
+        )
+
+    if form.is_valid():
+        try:
+            with transaction.atomic():
+                user = form.save(commit=False)
+                user.email = form.cleaned_data['email']
+                user.save()
+                UserProfile.objects.create(
+                    user=user,
+                    middle_name=form.cleaned_data['middle_name'],
+                )
+                OrganizationMembership.objects.create(
+                    organization=organization,
+                    user=user,
+                    role=OrganizationMembership.Role.PARTICIPANT,
+                    is_active=True,
+                )
+        except IntegrityError:
+            form.add_error(
+                'username',
+                'That username was just created by another request. Try another one.',
+            )
+        else:
+            messages.success(request, f'{user.get_full_name()} was added to this workspace.')
+            return redirect('game:dashboard')
+
+    dashboard_organization, stats, _ = _dashboard_context(request.user)
+    return _dashboard_response(
+        request,
+        dashboard_organization,
+        stats,
+        participant_form=form,
+    )
+
+
+@staff_required
+@require_POST
+def attach_existing_participant(request):
+    organization = _admin_organization(request.user)
+    form = ExistingParticipantForm(request.POST)
+    if _workspace_member_limit_reached(organization):
+        form.add_error(None, 'This workspace has reached its member limit.')
+        _, stats, _ = _dashboard_context(request.user)
+        return _dashboard_response(
+            request,
+            organization,
+            stats,
+            existing_participant_form=form,
+        )
+
+    if form.is_valid():
+        user = form.cleaned_data['user']
+        try:
+            with transaction.atomic():
+                OrganizationMembership.objects.create(
+                    organization=organization,
+                    user=user,
+                    role=OrganizationMembership.Role.PARTICIPANT,
+                    is_active=True,
+                )
+        except IntegrityError:
+            form.add_error('user', 'This account has already been assigned to a workspace.')
+        else:
+            messages.success(
+                request,
+                f'{user.get_full_name().strip() or user.get_username()} was added to this workspace.',
+            )
+            return redirect('game:dashboard')
+
+    dashboard_organization, stats, _ = _dashboard_context(request.user)
+    return _dashboard_response(
+        request,
+        dashboard_organization,
+        stats,
+        existing_participant_form=form,
     )
 
 
@@ -301,6 +483,17 @@ def _admin_organization(user):
     if membership is None:
         raise Http404
     return membership.organization
+
+
+def _workspace_member_limit_reached(organization):
+    seat_limit = organization.plan.seat_limit or 0
+    return bool(
+        seat_limit
+        and OrganizationMembership.objects.filter(
+            organization=organization,
+            is_active=True,
+        ).count() >= seat_limit
+    )
 
 
 def _leaderboard_rows(organization, team, since=None):
@@ -354,6 +547,9 @@ def _dashboard_response(
     create_form=None,
     edit_forms=None,
     selected_team=None,
+    workspace_form=None,
+    participant_form=None,
+    existing_participant_form=None,
 ):
     teams = list(Team.objects.filter(organization=organization).order_by('name', 'pk')) if organization else []
     selected_team_id = request.GET.get('team')
@@ -414,6 +610,9 @@ def _dashboard_response(
         else:
             reveal = None
 
+    existing_participant_form = existing_participant_form or (
+        ExistingParticipantForm() if organization else None
+    )
     response = render(request, 'game/dashboard.html', {
         'active_section': 'dashboard',
         'display_name': _display_name(request.user),
@@ -422,6 +621,17 @@ def _dashboard_response(
         'stats': stats,
         'create_team_form': create_form or (
             TeamForm(organization=organization) if organization else None
+        ),
+        'workspace_form': workspace_form or (
+            WorkspaceForm() if organization is None else None
+        ),
+        'participant_form': participant_form or (
+            DashboardParticipantForm() if organization else None
+        ),
+        'existing_participant_form': existing_participant_form,
+        'available_existing_user_count': (
+            existing_participant_form.fields['user'].queryset.count()
+            if existing_participant_form else 0
         ),
         'team_rows': team_rows,
         'selected_team': selected_team,

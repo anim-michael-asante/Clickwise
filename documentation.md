@@ -41,8 +41,8 @@ is configured.
   password visibility, password-reset preview, responsive dashboard UI,
   organization-scoped training data schema with database constraints and an
   initial Free plan record, and database-backed staff dashboard summaries.
-- **Not yet implemented:** Scenario and participant management flows and
-  persisted reporting. Campaign management, participant simulations, learning
+- **Not yet implemented:** Scenario authoring and persisted reporting. Campaign
+  management, participant simulations, learning
   resources, and password-reset email delivery remain out of scope.
 
 ## Database Schema
@@ -132,10 +132,24 @@ is configured.
 - The staff-only dashboard is routed at `/dashboard/` and rendered from
   `templates/game/`. Its metric cards remain above the Teams and League Table
   sections. No sample teams, members, scores, or join codes are seeded.
-- Dashboard queries require an active admin membership and scope records to
-  that organization. A staff user without one sees zero counts and real empty
-  states. If a staff user administers multiple organizations, the first by
-  organization name is currently selected.
+- Dashboard registration totals are rendered from Django user records, excluding
+  staff and superuser accounts; monthly sign-ups use the account creation date.
+  Scenario, participation, and league data remain scoped to the active admin's
+  workspace. A staff member with no workspace can create one from the Teams
+  panel; the first active Free plan is assigned and the creator becomes its
+  admin.
+- Admins can create participant accounts from the Total Users card. The form
+  saves the Django user, profile, and active workspace membership together, so
+  total and current-month user counts update after the redirect. Passwords are
+  hashed by Django and temporary-email addresses are rejected.
+- Existing user accounts with no workspace membership can be attached from the
+  same card. Accounts already assigned to any workspace are excluded from that
+  list.
+- The Django admin user list includes each user's optional middle name, read
+  from their `UserProfile`; admins can edit or add it on the user form.
+- The `League Created` card counts team league boards in the selected
+  workspace. All dashboard counts are queried from persisted database records;
+  no sample data is inserted.
 - Staff can create and rename teams, generate or reset join codes, and hide a
   team’s league. Join codes are stored as SHA-256 digests and the raw code is
   shown once to the administrator after generation.
@@ -150,8 +164,8 @@ is configured.
 - The sidebar becomes an off-canvas drawer below 1024px. Dashboard layout checks
   target 375px, 768px, 1280px, and 1920px.
 - The shared Coming Soon page is routed at `/dashboard/sections/<slug>/`.
-  Scenario and participant write flows, workspace selection, and custom 403/404
-  pages remain pending.
+  Scenario write flows, workspace switching, and custom 403/404 pages remain
+  pending.
 
 ## User Flow
 
