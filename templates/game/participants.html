@@ -1,0 +1,114 @@
+{% extends "game/base_app.html" %}
+{% load static %}
+
+{% block title %}Participants | Clickwise{% endblock %}
+
+{% block content %}
+<section class="panel participants-page" aria-labelledby="participants-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Workspace users{% if organization %} · {{ organization.name }}{% endif %}</p>
+      <h2 id="participants-heading">Participants</h2>
+    </div>
+    <span class="panel-count">{{ participant_count }} {{ participant_count_label }}{{ participant_count|pluralize }}</span>
+  </div>
+
+  {% if messages %}
+    <div class="team-feedback" role="status" aria-live="polite">
+      {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% if not participant_rows %}
+    <div class="empty-state participant-empty-state">
+      {% if organization %}
+        <h3>No participants in this workspace yet</h3>
+        <p>Add a new user or attach an existing account from the dashboard. You can assign groups here after creating a team.</p>
+      {% elif can_view_unassigned_users %}
+        <h3>No sign-up users yet</h3>
+        <p>New registered accounts will appear here.</p>
+      {% else %}
+        <h3>Workspace needed</h3>
+        <p>Create a workspace from the dashboard before managing participants.</p>
+      {% endif %}
+      <a class="primary-button" href="{% url 'game:dashboard' %}">Manage users</a>
+    </div>
+  {% else %}
+    {% if organization %}
+      <p class="participant-help">Update names and email, then save group selections. League and points are read-only; points count one per correct answer. Uncheck a group and save to remove the participant from it.</p>
+    {% else %}
+      <p class="participant-help">This list shows registered non-staff accounts. Create a workspace and assign accounts to it to show their league, points, and group controls.</p>
+    {% endif %}
+    <div class="participant-table-scroll" role="region" aria-label="Participant list" tabindex="0">
+      <div class="participant-table" role="table" aria-label="Workspace participants">
+        <div class="participant-table-header" role="row">
+          <div role="columnheader">First name</div>
+          <div role="columnheader">Middle name</div>
+          <div role="columnheader">Last name</div>
+          <div role="columnheader">League</div>
+          <div role="columnheader">Email address</div>
+          <div role="columnheader">Points</div>
+          <div role="columnheader">Groups</div>
+          <div role="columnheader">Actions</div>
+        </div>
+        {% for row in participant_rows %}
+          <form class="participant-edit-row" role="row" method="post" action="{% url 'game:participant-update' row.user.pk %}">
+            {% csrf_token %}
+            <div class="participant-cell" role="cell">
+              <label class="visually-hidden" for="{{ row.form.first_name.id_for_label }}">First name</label>
+              {{ row.form.first_name }}
+              {% for error in row.form.first_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="participant-cell" role="cell">
+              <label class="visually-hidden" for="{{ row.form.middle_name.id_for_label }}">Middle name</label>
+              {{ row.form.middle_name }}
+              {% for error in row.form.middle_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="participant-cell" role="cell">
+              <label class="visually-hidden" for="{{ row.form.last_name.id_for_label }}">Last name</label>
+              {{ row.form.last_name }}
+              {% for error in row.form.last_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="participant-cell participant-readonly" role="cell">
+              <span class="participant-cell-label visually-hidden">League</span>
+              {% if not organization %}<span class="muted-copy">Workspace needed</span>{% elif row.league_names %}{{ row.league_names|join:", " }}{% else %}<span class="muted-copy">Unassigned</span>{% endif %}
+            </div>
+            <div class="participant-cell" role="cell">
+              <label class="visually-hidden" for="{{ row.form.email.id_for_label }}">Email address</label>
+              {{ row.form.email }}
+              {% for error in row.form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="participant-cell participant-readonly participant-points" role="cell">
+              <span class="participant-cell-label visually-hidden">Points</span>
+              {% if organization %}{{ row.points }}{% else %}<span class="muted-copy">—</span>{% endif %}
+            </div>
+            <div class="participant-cell participant-groups" role="cell">
+              <span class="participant-cell-label visually-hidden">Groups</span>
+              {% if not organization %}
+                <span class="muted-copy">Create a workspace first.</span>
+              {% elif teams %}
+                {{ row.form.teams }}
+                {% for error in row.form.teams.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+              {% else %}
+                <span class="muted-copy">Create a team on the dashboard.</span>
+              {% endif %}
+            </div>
+            <div class="participant-cell participant-actions" role="cell">
+              <button class="primary-button participant-icon-button" type="submit" aria-label="Save changes" title="Save changes">
+                <span class="participant-save-glyph" aria-hidden="true">✓</span>
+              </button>
+              <button class="participant-delete-button participant-icon-button" type="submit" formaction="{% url 'game:participant-delete' row.user.pk %}" formmethod="post" aria-label="Delete user" title="Delete user" data-confirm-submit="Permanently delete this user and their account history? This cannot be undone.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 15h12l1-15M10 11v6m4-6v6"/></svg>
+              </button>
+            </div>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/dashboard.js' %}" defer></script>
+{% endblock %}

@@ -147,6 +147,16 @@ is configured.
   list.
 - The Django admin user list includes each user's optional middle name, read
   from their `UserProfile`; admins can edit or add it on the user form.
+- Participants can be deleted from the list after a confirmation. Deleting a
+  user permanently removes their account and related training history. A
+  workspace admin cannot delete an account that is also attached to another
+  workspace.
+- The Participants page lists active participants in the selected workspace
+  with names, email, team league, and points. When a site superuser has no
+  workspace, it lists registered non-staff accounts with workspace data marked
+  unavailable. First, middle, last, and email fields can be edited. Points and
+  league are calculated read-only values; group checkboxes add or remove team
+  membership.
 - The `League Created` card counts team league boards in the selected
   workspace. All dashboard counts are queried from persisted database records;
   no sample data is inserted.

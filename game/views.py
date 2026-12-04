@@ -22,6 +22,7 @@ from accounts.models import UserProfile
 from .forms import (
     DashboardParticipantForm,
     ExistingParticipantForm,
+    ParticipantDetailsForm,
     TeamEditForm,
     TeamForm,
     WorkspaceForm,
@@ -724,6 +725,9 @@ def reset_weekly_leaderboard(request):
 
 @staff_required
 def section(request, slug):
+    if slug == 'participants':
+        organization, _, _ = _dashboard_context(request.user)
+        return _participants_page(request, organization)
     title, description = SECTION_DETAILS.get(slug, ('Coming soon', 'This Clickwise section is not available yet.'))
     return render(request, 'game/section.html', {
         'active_section': slug,
@@ -732,3 +736,200 @@ def section(request, slug):
         'display_name': _display_name(request.user),
         'greeting': _greeting(),
     })
+
+
+@staff_required
+def participants(request):
+    organization, _, _ = _dashboard_context(request.user)
+    return _participants_page(request, organization)
+
+
+@staff_required
+@require_POST
+def update_participant(request, user_id):
+    organization_membership = (
+        OrganizationMembership.objects
+        .filter(
+            user=request.user,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        .select_related('organization')
+        .order_by('organization__name', 'organization_id')
+        .first()
+    )
+    organization = organization_membership.organization if organization_membership else None
+    membership = None
+    if organization:
+        membership = get_object_or_404(
+            OrganizationMembership.objects.select_related('user').filter(
+                user__is_staff=False,
+                user__is_superuser=False,
+            ),
+            user_id=user_id,
+            organization=organization,
+            role=OrganizationMembership.Role.PARTICIPANT,
+            is_active=True,
+        )
+        user = membership.user
+    else:
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        user = get_object_or_404(
+            User._default_manager,
+            pk=user_id,
+            is_staff=False,
+            is_superuser=False,
+        )
+    form = ParticipantDetailsForm(
+        request.POST,
+        user=user,
+        membership=membership,
+        organization=organization,
+    )
+    if form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.success(request, 'Participant details and groups were updated.')
+        return redirect('game:participants')
+    return _participants_page(
+        request,
+        organization,
+        edit_forms={(membership.pk if membership else user.pk): form},
+    )
+
+
+@staff_required
+@require_POST
+def delete_participant(request, user_id):
+    organization_membership = (
+        OrganizationMembership.objects
+        .filter(
+            user=request.user,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        .select_related('organization')
+        .order_by('organization__name', 'organization_id')
+        .first()
+    )
+    organization = organization_membership.organization if organization_membership else None
+
+    if organization:
+        membership = get_object_or_404(
+            OrganizationMembership.objects.select_related('user').filter(
+                user__is_staff=False,
+                user__is_superuser=False,
+            ),
+            user_id=user_id,
+            organization=organization,
+            role=OrganizationMembership.Role.PARTICIPANT,
+            is_active=True,
+        )
+        user = membership.user
+        other_workspace_memberships = (
+            OrganizationMembership.objects
+            .filter(user=user)
+            .exclude(organization=organization)
+            .exists()
+        )
+        if other_workspace_memberships and not request.user.is_superuser:
+            messages.error(
+                request,
+                'This account belongs to another workspace and cannot be deleted here.',
+            )
+            return redirect('game:participants')
+    else:
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        user = get_object_or_404(
+            User._default_manager,
+            pk=user_id,
+            is_staff=False,
+            is_superuser=False,
+        )
+
+    username = user.get_username()
+    with transaction.atomic():
+        user.delete()
+    messages.success(request, f'User {username} and their account data were deleted.')
+    return redirect('game:participants')
+
+
+def _participants_page(request, organization, edit_forms=None):
+    teams = list(Team.objects.filter(organization=organization).order_by('name', 'pk')) if organization else []
+    memberships = []
+    points_by_membership = {}
+    if organization:
+        memberships = list(
+            OrganizationMembership.objects.filter(
+                organization=organization,
+                role=OrganizationMembership.Role.PARTICIPANT,
+                is_active=True,
+                user__is_staff=False,
+                user__is_superuser=False,
+            )
+            .select_related('user', 'user__profile')
+            .prefetch_related('team_assignments__team')
+            .order_by('user__last_name', 'user__first_name', 'user__username')
+        )
+        membership_ids = [membership.pk for membership in memberships]
+        if membership_ids:
+            points_by_membership = dict(
+                ScenarioAttempt.objects.filter(
+                    training_round__membership_id__in=membership_ids,
+                )
+                .values('training_round__membership_id')
+                .annotate(points=Count('pk', filter=Q(answer=F('scenario__kind'))))
+                .values_list('training_round__membership_id', 'points')
+            )
+
+    rows = []
+    edit_forms = edit_forms or {}
+    if organization:
+        for membership in memberships:
+            row_form = edit_forms.get(membership.pk) or ParticipantDetailsForm(
+                user=membership.user,
+                membership=membership,
+                organization=organization,
+            )
+            rows.append({
+                'key': membership.pk,
+                'user': membership.user,
+                'form': row_form,
+                'league_names': [
+                    assignment.team.name
+                    for assignment in membership.team_assignments.all()
+                ],
+                'points': points_by_membership.get(membership.pk, 0),
+            })
+    elif request.user.is_superuser:
+        users = User._default_manager.filter(
+            is_staff=False,
+            is_superuser=False,
+        ).select_related('profile').order_by(
+            'last_name', 'first_name', 'username',
+        )
+        for user in users:
+            row_form = edit_forms.get(user.pk) or ParticipantDetailsForm(user=user)
+            rows.append({
+                'key': user.pk,
+                'user': user,
+                'form': row_form,
+                'league_names': [],
+                'points': 0,
+            })
+
+    response = render(request, 'game/participants.html', {
+        'active_section': 'participants',
+        'display_name': _display_name(request.user),
+        'greeting': _greeting(),
+        'organization': organization,
+        'can_view_unassigned_users': request.user.is_superuser,
+        'participant_rows': rows,
+        'participant_count': len(rows),
+        'participant_count_label': 'participant' if organization else 'user',
+        'teams': teams,
+    })
+    response['Cache-Control'] = 'private, no-store'
+    return response

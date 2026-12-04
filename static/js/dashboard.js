@@ -9,11 +9,22 @@ document.querySelectorAll("[data-stat-card]").forEach((card) => {
   card.removeAttribute("aria-busy");
 });
 
-document.querySelectorAll("[data-confirm-submit]").forEach((form) => {
+document.querySelectorAll("form").forEach((form) => {
   form.addEventListener("submit", (event) => {
-    if (!window.confirm(form.dataset.confirmSubmit)) {
+    const confirmation = event.submitter?.dataset.confirmSubmit || form.dataset.confirmSubmit;
+    if (confirmation && !window.confirm(confirmation)) {
       event.preventDefault();
     }
+  });
+});
+
+document.querySelectorAll(".participant-icon-button").forEach((button) => {
+  button.form?.addEventListener("submit", (event) => {
+    if (event.defaultPrevented || event.submitter !== button) {
+      return;
+    }
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
   });
 });
 
@@ -27,6 +38,11 @@ document.querySelectorAll("form").forEach((form) => {
       return;
     }
     button.disabled = true;
-    button.textContent = button.dataset.loadingText;
+    if (button.classList.contains("participant-icon-button")) {
+      button.setAttribute("aria-label", button.dataset.loadingText);
+      button.title = button.dataset.loadingText;
+    } else {
+      button.textContent = button.dataset.loadingText;
+    }
   });
 });

@@ -3,7 +3,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from disposable_email import is_disposable
 
-from .models import Organization, OrganizationMembership, Team
+from accounts.models import UserProfile
+
+from .models import Organization, OrganizationMembership, Team, TeamMembership
 
 User = get_user_model()
 
@@ -90,6 +92,91 @@ class ExistingParticipantForm(forms.Form):
             .exclude(pk__in=assigned_user_ids)
             .order_by('username', 'pk')
         )
+
+
+class ParticipantDetailsForm(forms.Form):
+    first_name = forms.CharField(max_length=150, label='First name')
+    middle_name = forms.CharField(max_length=150, required=False, label='Middle name')
+    last_name = forms.CharField(max_length=150, label='Last name')
+    email = forms.EmailField(max_length=254)
+    teams = forms.ModelMultipleChoiceField(
+        queryset=Team.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label='Groups',
+    )
+
+    def __init__(self, *args, user=None, membership=None, organization=None, **kwargs):
+        self.membership = membership
+        self.organization = organization
+        super().__init__(*args, **kwargs)
+        user = membership.user if membership is not None else user
+        if user is None:
+            raise ValueError('A user or organization membership is required.')
+        self.user = user
+        try:
+            middle_name = user.profile.middle_name
+        except UserProfile.DoesNotExist:
+            middle_name = ''
+        self.initial.setdefault('first_name', user.first_name)
+        self.initial.setdefault('middle_name', middle_name)
+        self.initial.setdefault('last_name', user.last_name)
+        self.initial.setdefault('email', user.email)
+        self.fields['teams'].queryset = (
+            Team.objects.filter(organization=organization).order_by('name', 'pk')
+            if organization is not None
+            else Team.objects.none()
+        )
+        if not self.is_bound and membership is not None:
+            self.initial['teams'] = Team.objects.filter(
+                memberships__membership=membership,
+            )
+
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        if not value:
+            raise forms.ValidationError('Enter a first name.')
+        return value
+
+    def clean_middle_name(self):
+        return self.cleaned_data['middle_name'].strip()
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        if not value:
+            raise forms.ValidationError('Enter a last name.')
+        return value
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip()
+        duplicate = User._default_manager.filter(email__iexact=email).exclude(
+            pk=self.user.pk,
+        )
+        if duplicate.exists():
+            raise forms.ValidationError('That email address is already in use.')
+        return email
+
+    def save(self):
+        user = self.user
+        user.first_name = self.cleaned_data['first_name']
+        user.last_name = self.cleaned_data['last_name']
+        user.email = self.cleaned_data['email']
+        user.save(update_fields=('first_name', 'last_name', 'email'))
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.middle_name = self.cleaned_data['middle_name']
+        profile.save(update_fields=('middle_name',))
+
+        if self.membership is not None:
+            selected_team_ids = set(
+                self.cleaned_data['teams'].values_list('pk', flat=True)
+            )
+            assignments = TeamMembership.objects.filter(membership=self.membership)
+            assignments.exclude(team_id__in=selected_team_ids).delete()
+            for team_id in selected_team_ids:
+                TeamMembership.objects.get_or_create(
+                    team_id=team_id,
+                    membership=self.membership,
+                )
 
 
 class TeamForm(forms.ModelForm):

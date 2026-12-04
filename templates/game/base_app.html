@@ -24,7 +24,7 @@
     <nav class="sidebar-main-nav" aria-label="Main menu">
       <ul class="sidebar-list">
         <li>
-          <a class="sidebar-link is-active" href="{% url 'game:dashboard' %}" data-section="dashboard" aria-current="page">
+          <a class="sidebar-link{% if active_section == 'dashboard' %} is-active{% endif %}" href="{% url 'game:dashboard' %}" data-section="dashboard"{% if active_section == 'dashboard' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
             <span>Dashboard</span>
           </a>
@@ -42,7 +42,7 @@
           </a>
         </li>
         <li>
-          <a class="sidebar-link" href="{% url 'game:section' 'participants' %}" data-section="Participants">
+          <a class="sidebar-link{% if active_section == 'participants' %} is-active{% endif %}" href="{% url 'game:participants' %}" data-section="Participants"{% if active_section == 'participants' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Participants</span>
           </a>
