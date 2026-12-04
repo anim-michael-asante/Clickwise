@@ -138,17 +138,14 @@ def _dashboard_context(user):
     )
     organization = membership.organization if membership else None
     stats = {
-        'participants': 0,
-        'participants_added': 0,
+        'total_users': 0,
+        'new_users': 0,
         'scenarios': 0,
         'phishing_scenarios': 0,
         'legitimate_scenarios': 0,
         'rounds': 0,
         'correct': 0,
         'missed': 0,
-        'plan_name': organization.plan.name if organization else '',
-        'seats_used': 0,
-        'seat_limit': organization.plan.seat_limit or 0 if organization else 0,
     }
     data = {
         'scenarios': [],
@@ -167,11 +164,12 @@ def _dashboard_context(user):
         organization=organization,
         is_active=True,
     )
-    participants = memberships.filter(role=OrganizationMembership.Role.PARTICIPANT)
     stats.update({
-        'participants': participants.count(),
-        'participants_added': participants.filter(joined_at__gte=_day_start(month_start)).count(),
-        'seats_used': memberships.count(),
+        'total_users': memberships.count(),
+        'new_users': memberships.filter(
+            joined_at__gte=_day_start(month_start),
+            joined_at__lt=_day_start(today + timedelta(days=1)),
+        ).count(),
     })
 
     scenario_rows = (

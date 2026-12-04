@@ -791,8 +791,9 @@ svg {
   background: linear-gradient(135deg, var(--color-amethyst), #403A75);
 }
 
-.stat-card-plan {
-  background: linear-gradient(135deg, var(--color-scarlet-deep), var(--color-red-deep));
+.stat-card-new-users {
+  color: var(--color-green-deep);
+  background: linear-gradient(135deg, var(--color-green), #A9D99D);
 }
 
 .stat-card-heading {
