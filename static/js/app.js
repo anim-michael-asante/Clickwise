@@ -104,13 +104,13 @@ document.addEventListener("click", (event) => {
   }
 
   if (target.closest("[data-panel-more]")) {
-    showToast("You are viewing the latest sample activity.");
+    showToast("You are viewing the latest activity.");
     return;
   }
 
   const rowAction = target.closest("[data-row-action]");
   if (rowAction) {
-    showToast(`${rowAction.dataset.rowAction} is not available in this sample dashboard.`);
+    showToast(`${rowAction.dataset.rowAction} is not available yet.`);
   }
 });
 

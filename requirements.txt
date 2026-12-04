@@ -1,2 +1,5 @@
 Django==6.1.3
 django-axes==9.1.0
+argon2-cffi==25.1.0
+python-disposable==0.0.106
+redis==8.2.0

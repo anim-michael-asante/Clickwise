@@ -24,7 +24,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').strip().lower() == 'true'
+debug_value = os.environ.get('DJANGO_DEBUG', 'false').strip().lower()
+if debug_value not in {'true', 'false'}:
+    raise ImproperlyConfigured('DJANGO_DEBUG must be either "true" or "false".')
+DEBUG = debug_value == 'true'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
     if DEBUG:
@@ -47,6 +50,26 @@ elif not DEBUG and not ALLOWED_HOSTS:
         'DEBUG is disabled.'
     )
 
+if not DEBUG:
+    DJANGO_CACHE_URL = os.environ.get('DJANGO_CACHE_URL')
+    if not DJANGO_CACHE_URL:
+        raise ImproperlyConfigured(
+            'DJANGO_CACHE_URL must point to the shared production Redis cache.'
+        )
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': DJANGO_CACHE_URL,
+        },
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'clickwise-development',
+        },
+    }
+
 
 # Application definition
 
@@ -59,10 +82,13 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'axes',
     'accounts.apps.AccountsConfig',
+    'game.apps.GameConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    'config.middleware.PermissionsPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -80,7 +106,7 @@ AUTHENTICATION_BACKENDS = [
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_USE_ATTEMPT_EXPIRATION = True
-AXES_LOCKOUT_PARAMETERS = ['ip_address']
+AXES_LOCKOUT_PARAMETERS = ['ip_address', 'username']
 AXES_RESET_ON_SUCCESS = True
 AXES_HTTP_RESPONSE_CODE = 429
 AXES_ENABLE_ADMIN = False
@@ -118,6 +144,14 @@ DATABASES = {
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
+
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.BCryptSHA256PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -167,13 +201,62 @@ SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
+SECURE_CSP = {
+    'default-src': ["'self'"],
+    'base-uri': ["'self'"],
+    'connect-src': ["'self'"],
+    'font-src': ["'self'", 'https://fonts.gstatic.com'],
+    'form-action': ["'self'"],
+    'frame-ancestors': ["'none'"],
+    'img-src': ["'self'", 'data:'],
+    'object-src': ["'none'"],
+    'script-src': ["'self'"],
+    'style-src': ["'self'", 'https://fonts.googleapis.com'],
+}
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+else:
+    email_host = os.environ.get('DJANGO_EMAIL_HOST')
+    default_from_email = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL')
+    if not email_host:
+        raise ImproperlyConfigured(
+            'DJANGO_EMAIL_HOST must be set to a production SMTP server.'
+        )
+    if not default_from_email:
+        raise ImproperlyConfigured(
+            'DJANGO_DEFAULT_FROM_EMAIL must be set to a verified sender address.'
+        )
+    email_use_tls = os.environ.get('DJANGO_EMAIL_USE_TLS', 'true').lower() == 'true'
+    email_use_ssl = os.environ.get('DJANGO_EMAIL_USE_SSL', 'false').lower() == 'true'
+    if email_use_tls and email_use_ssl:
+        raise ImproperlyConfigured(
+            'Set only one of DJANGO_EMAIL_USE_TLS and DJANGO_EMAIL_USE_SSL to true.'
+        )
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': email_host,
+                'port': int(os.environ.get('DJANGO_EMAIL_PORT', '587')),
+                'username': os.environ.get('DJANGO_EMAIL_USER', ''),
+                'password': os.environ.get('DJANGO_EMAIL_PASSWORD', ''),
+                'use_tls': email_use_tls,
+                'use_ssl': email_use_ssl,
+                'timeout': 10,
+            },
+        },
+    }
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DJANGO_DEFAULT_FROM_EMAIL',
+    'Clickwise <no-reply@localhost>' if DEBUG else '',
+)

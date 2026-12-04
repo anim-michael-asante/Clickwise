@@ -30,17 +30,47 @@ is configured.
 
 ## Build Phase Log
 
-- **Current phase:** Django account authentication and frontend-only admin
-  dashboard UI; dashboard backend wiring remains deferred until UI approval.
+- **Current phase:** Backend implementation is approved and underway. The
+  `game` Django app is registered. Normalized training models and their
+  migrations are applied to the local database. The staff-only dashboard is
+  now connected to organization-scoped database queries.
 - **Completed:** Django project scaffold and dependency declaration; this
   product brief and initial design palette; functional sign-up, login, and
   logout routes; user/profile creation and session login; sign-up and login
   screens; interactive security-insight carousel, client-side validation,
-  password visibility, password-reset preview, and a sample-data dashboard UI
-  with responsive navigation, filters, and charts.
-- **Not yet implemented:** Dashboard routes and staff authorization, Python
-  mock-data context, campaign management, participant simulations, persisted
-  reporting, learning resources, and password-reset email delivery.
+  password visibility, password-reset preview, responsive dashboard UI,
+  organization-scoped training data schema with database constraints and an
+  initial Free plan record, and database-backed staff dashboard summaries.
+- **Not yet implemented:** Scenario and participant management flows and
+  persisted reporting. Campaign management, participant simulations, learning
+  resources, and password-reset email delivery remain out of scope.
+
+## Database Schema
+
+- `Organization` scopes workspaces. `OrganizationMembership` connects the
+  existing Django user to an organization and stores its role; database
+  constraints prevent duplicate memberships.
+- `Team` belongs to one organization. `TeamMembership` provides a normalized
+  many-to-many link between teams and organization memberships.
+- `ScenarioCategory` belongs to an organization, while `Scenario` references
+  that category and stores its classification and lifecycle status.
+- `RedFlag` is a shared taxonomy. `ScenarioRedFlag` associates flags with
+  scenarios; `AttemptRedFlag` stores whether each relevant flag was detected.
+- `TrainingRound` belongs to an organization membership. `ScenarioAttempt`
+  records each answer and response time. Scenario correctness is derived from
+  the answer and scenario classification; average response times, attempt
+  counts, scores, and dashboard totals must be calculated from these records,
+  not stored as duplicate counters.
+- The migration creates the actual Free plan configuration with a 50-seat
+  limit. It does not create sample organizations, participants, teams,
+  scenarios, rounds, attempts, or red-flag outcomes.
+- Cross-organization references are rejected by model validation. Write forms
+  and services must call model validation and scope every query to the
+  authorized organization; Django model `save()` does not run `full_clean()`
+  automatically.
+- Deleting a user removes their memberships and related training history.
+  Scenario classifications cannot be changed through validated model forms
+  after attempts exist, preserving historical correctness calculations.
 
 ## Authentication UI
 
@@ -59,13 +89,20 @@ is configured.
 - The password-reset page uses the blue Clickwise insight-panel design.
 - The login page shares the sign-up page's blue and green split-panel design,
   brand placement, and compact form styling, with a welcome message on the left.
-  It keeps its username/password validation, password visibility, remember-me,
-  and password-reset interactions. It also includes the same policy links as
-  sign-up. Django Axes limits login failures to five per IP in a rolling
-  15-minute window, returning HTTP 429 when locked out. Both auth pages rotate
-  their welcome and security tips every 60 seconds, with keyboard-accessible
-  progress bars and reduced-motion support. The login
+  Login accepts a case-insensitive username or a unique email address, with
+  password visibility, remember-me, and password-reset interactions. The page
+  includes the same policy links as sign-up. Django Axes limits login failures
+  to five per IP in a rolling 15-minute window, returning HTTP 429 when locked
+  out. Both auth
+  pages rotate their welcome and security tips every 60 seconds, with
+  keyboard-accessible progress bars and reduced-motion support. The login
   layout stacks on narrow screens.
+- Create privileged accounts with Django's interactive
+  `python manage.py createsuperuser` command. Enter the password only at its
+  hidden prompt; do not put it in source, environment files, command arguments,
+  logs, or commits. Login by email works when it uniquely identifies an
+  account, even if its username is different. If multiple accounts share that
+  email address, use the account's username instead.
 - The left panel has a manually controlled, keyboard-accessible carousel of
   Clickwise security insights. The sign-up form validates its fields on the
   client and server, creates a user and profile, and signs the user in.
@@ -73,11 +110,12 @@ is configured.
   description are supported.
 - The forgot-password page validates the email field and explains that no
   recovery email is sent in this preview.
-- The admin dashboard UI prototype is in `templates/game/` with styles and
-  browser-side sample data under `static/css/` and `static/js/`. Its navigation,
-  scenario tabs/search, reporting-period controls, and charts are interactive.
-  It is not routed or access-controlled yet; staff authorization and
-  server-provided mock data are deferred until the UI is approved.
+- The staff-only dashboard is available at `/dashboard/`. Its summaries,
+  scenario list, recent completed rounds, participation chart, and missed-flag
+  chart are derived from the signed-in administrator's active organization
+  membership. The dashboard does not create organizations or seed sample
+  training records; an administrator without an organization sees zero values
+  and real empty states.
 - Terms and Conditions, Cookies Policy, and Usage Policy links are placeholders
   that explain the policy pages will be added later.
 - Sign-up, login, and logout are connected to Django authentication.
@@ -89,25 +127,36 @@ is configured.
   configuration must preserve trustworthy client IPs without trusting
   user-supplied forwarding headers.
 
-## Admin Dashboard UI Prototype
+## Admin Dashboard
 
-- The dashboard is a frontend-only Django-template prototype in
-  `templates/game/`, styled by `static/css/app.css` and driven by browser-side
-  sample data in `static/js/dashboard.js`.
-- The sample UI includes participant/scenario/round/plan cards, scenario tabs
-  and search, recent activity, a date-labelled participation line chart, and a
-  missed-red-flags donut chart. Search filters scenarios and recent activity;
-  period selectors and scenario tabs update their content locally.
-- Charts use inline SVG. Icons are inline SVG; no emoji, remote icon script,
-  inline script, inline style, or `innerHTML` rendering is used. Interactive
-  actions that are not implemented show a toast or a shared Coming Soon view.
+- The staff-only dashboard is routed at `/dashboard/` and rendered from
+  `templates/game/`. Its cards, scenario list, activity rows, and charts are
+  populated from normalized database records; no sample training records are
+  seeded or embedded in JavaScript.
+- Dashboard queries require an active admin membership and scope records to
+  that organization. A staff user without one sees zero counts and real empty
+  states. If a staff user administers multiple organizations, the first by
+  organization name is currently selected.
+- Participant and seat counts use active memberships. Scenario totals and
+  average response times are derived from scenarios and attempts. Correct and
+  missed totals are derived from submitted answers; completed rounds drive the
+  participation chart. Missed-flag percentages are calculated separately for
+  the current and previous calendar month.
+- Dashboard data is serialized with Django's `json_script` filter. Charts use
+  inline SVG; icons are inline SVG. Dynamic content is written with
+  `textContent`; no remote icon script, executable inline script, inline style,
+  or `innerHTML` rendering is used.
+- Search filters scenarios and recent activity; period selectors and scenario
+  tabs update their content locally. Actions that are not implemented show a
+  toast or a shared Coming Soon view.
 - Loading skeletons, zero-value styling, tab-specific empty states, search
   no-results states, chart empty/error states, keyboard focus, disabled styles,
   reduced-motion behavior, and mobile sidebar navigation are included.
 - The sidebar becomes an off-canvas drawer below 1024px. Dashboard layout checks
   target 375px, 768px, 1280px, and 1920px.
-- Dashboard routing, staff authorization, Python mock-data context, a Lucide
-  template tag, and custom 403/404 handling are not part of this UI phase.
+- The shared Coming Soon page is routed at `/dashboard/sections/<slug>/`.
+  Scenario and participant write flows, workspace selection, and custom 403/404
+  pages remain pending.
 
 ## User Flow
 
@@ -175,6 +224,8 @@ navigation supported.
 | `/login/` | Authenticates an account |
 | `/logout/` | Ends the current session |
 | `/forgot-password/` | Renders the password-reset preview; email delivery is not implemented |
+| `/dashboard/` | Requires an authenticated staff user; displays records scoped to an active admin organization membership |
+| `/dashboard/sections/<slug>/` | Staff-only shared Coming Soon page for unbuilt sections |
 
 Sign-up and login process credentials through Django authentication. Password
 recovery does not process a request or send email.
@@ -200,6 +251,13 @@ document routes only when the backend feature is approved and built.
 - The current Django settings are a development scaffold; review secret
   management, debug mode, allowed hosts, HTTPS, and production security
   settings before deployment.
+- Organization membership, unique relationship constraints, and
+  organization-scoped model validation provide the initial tenant-isolation
+  boundary. Dashboard queries are restricted to an active admin membership,
+  and every query is scoped to that organization; schema constraints alone do
+  not authorize a user. When a staff account has multiple active admin
+  memberships, the dashboard currently selects the first organization by name;
+  a workspace selector is not implemented.
 - `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`, and comma-separated
   `DJANGO_ALLOWED_HOSTS` are required for non-debug deployments. In that mode,
   HTTPS redirects, secure session/CSRF cookies, and HSTS are enabled. Configure
@@ -274,9 +332,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
   campaign platform.
 - Role-based access, campaign lifecycle, password-reset email delivery,
   analytics, and report export are not implemented.
-- The admin dashboard is a frontend-only prototype using browser-side sample
-  data. It has no route, staff-only access enforcement, Python mock-data module,
-  custom template tag, or custom 403/404 handling yet.
+- The dashboard reads persistent training data but does not yet include
+  scenario/participant management forms or a workspace selector. No sample
+  organizations or training records are seeded; an administrator must be
+  assigned an active admin membership before organization data appears.
 - Font, icon, and component-library choices remain open.
 - Production privacy, retention, authorization, and deployment controls must be
   designed and reviewed before launch.

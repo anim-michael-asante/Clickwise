@@ -76,3 +76,56 @@ class SignUpTests(TestCase):
         )
 
         self.assertRedirects(response, reverse('home'))
+
+    def test_login_accepts_email_used_as_admin_username(self):
+        email = 'admin@clickwise.test'
+        self.assertContains(self.client.get(reverse('login')), 'Username or email')
+        User.objects.create_superuser(
+            username=email,
+            email=email,
+            password='test-only-password',
+        )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': email.upper(), 'password': 'test-only-password'},
+        )
+
+        self.assertRedirects(response, reverse('game:dashboard'), fetch_redirect_response=False)
+        self.assertTrue(self.client.session.get('_auth_user_id'))
+
+    def test_login_accepts_email_when_username_is_different(self):
+        User.objects.create_user(
+            username='workspace_admin',
+            email='admin@clickwise.test',
+            password='test-only-password',
+            is_staff=True,
+        )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': ' ADMIN@CLICKWISE.TEST ', 'password': 'test-only-password'},
+        )
+
+        self.assertRedirects(response, reverse('game:dashboard'), fetch_redirect_response=False)
+        self.assertTrue(self.client.session.get('_auth_user_id'))
+
+    def test_login_rejects_an_ambiguous_email(self):
+        User.objects.create_user(
+            username='workspace_admin_one',
+            email='admin@clickwise.test',
+            password='test-only-password',
+        )
+        User.objects.create_user(
+            username='workspace_admin_two',
+            email='admin@clickwise.test',
+            password='test-only-password',
+        )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': 'admin@clickwise.test', 'password': 'test-only-password'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.client.session.get('_auth_user_id'))

@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from disposable_email import is_disposable
 
 from .models import UserProfile
 
@@ -54,6 +55,14 @@ class SignUpForm(UserCreationForm):
     def clean_middle_name(self):
         return self.cleaned_data['middle_name'].strip()
 
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip()
+        if is_disposable(email):
+            raise forms.ValidationError(
+                'Use a permanent email address. Temporary email addresses are not accepted.'
+            )
+        return email
+
     def clean_last_name(self):
         value = self.cleaned_data['last_name'].strip()
         if not value:
@@ -85,10 +94,10 @@ class SignUpForm(UserCreationForm):
 class UsernameAuthenticationForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['username'].label = 'Username'
+        self.fields['username'].label = 'Username or email'
         self.fields['username'].widget.attrs.update({
             'autocomplete': 'username',
-            'placeholder': 'Your username',
+            'placeholder': 'Your username or email address',
             'aria-describedby': 'id_username-error',
         })
         self.fields['password'].widget.attrs.update({
@@ -105,5 +114,21 @@ class UsernameAuthenticationForm(AuthenticationForm):
     def clean(self):
         username = self.cleaned_data.get('username')
         if username:
-            self.cleaned_data['username'] = username.strip().lower()
+            identifier = username.strip()
+            username_matches = list(
+                User._default_manager
+                .filter(username__iexact=identifier)
+                .values_list('username', flat=True)[:2]
+            )
+            if len(username_matches) == 1:
+                identifier = username_matches[0]
+            elif not username_matches:
+                email_matches = list(
+                    User._default_manager
+                    .filter(email__iexact=identifier)
+                    .values_list('username', flat=True)[:2]
+                )
+                if len(email_matches) == 1:
+                    identifier = email_matches[0]
+            self.cleaned_data['username'] = identifier
         return super().clean()

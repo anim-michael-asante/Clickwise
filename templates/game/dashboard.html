@@ -7,166 +7,60 @@
 <div class="dashboard-page">
   <div class="dashboard-content" data-dashboard-content>
     <section class="stat-grid" aria-label="Key account metrics">
-      <article class="stat-card stat-card-participants" data-stat-card data-stat-value="38">
+      <article class="stat-card stat-card-participants" data-stat-card data-stat-value="{{ stats.participants }}">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Total Participants</p>
-            <p class="stat-number" data-stat-number>38</p>
+            <p class="stat-number" data-stat-number>{{ stats.participants }}</p>
           </div>
           <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </div>
         <div class="stat-divider"></div>
         <div class="stat-footer">
-          <span>Added this month</span><strong>12</strong>
+          <span>Added this month</span><strong>{{ stats.participants_added }}</strong>
         </div>
       </article>
 
-      <article class="stat-card stat-card-scenarios" data-stat-card data-stat-value="24">
+      <article class="stat-card stat-card-scenarios" data-stat-card data-stat-value="{{ stats.scenarios }}">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Scenarios</p>
-            <p class="stat-number" data-stat-number>24</p>
+            <p class="stat-number" data-stat-number>{{ stats.scenarios }}</p>
           </div>
           <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
         </div>
         <div class="stat-divider"></div>
-        <div class="stat-footer"><span>Phishing</span><strong>14</strong></div>
-        <div class="stat-footer"><span>Legitimate</span><strong>10</strong></div>
+        <div class="stat-footer"><span>Phishing</span><strong>{{ stats.phishing_scenarios }}</strong></div>
+        <div class="stat-footer"><span>Legitimate</span><strong>{{ stats.legitimate_scenarios }}</strong></div>
       </article>
 
-      <article class="stat-card stat-card-rounds" data-stat-card data-stat-value="412">
+      <article class="stat-card stat-card-rounds" data-stat-card data-stat-value="{{ stats.rounds }}">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Rounds Played</p>
-            <p class="stat-number" data-stat-number>412</p>
+            <p class="stat-number" data-stat-number>{{ stats.rounds }}</p>
           </div>
           <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="10"/><path d="M5 3 3 5M19 3l2 2"/></svg>
         </div>
         <div class="stat-divider"></div>
-        <div class="stat-footer"><span>Correct</span><strong>301</strong></div>
-        <div class="stat-footer"><span>Missed</span><strong>111</strong></div>
+        <div class="stat-footer"><span>Correct</span><strong>{{ stats.correct }}</strong></div>
+        <div class="stat-footer"><span>Missed</span><strong>{{ stats.missed }}</strong></div>
       </article>
 
-      <article class="stat-card stat-card-plan" data-stat-card data-stat-value="1">
+      <article class="stat-card stat-card-plan" data-stat-card data-stat-value="{{ stats.seats_used }}">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Plan</p>
-            <p class="stat-plan">Free</p>
+            <p class="stat-plan">{{ stats.plan_name|default:"â€”" }}</p>
           </div>
           <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 15 4 3-4 3"/></svg>
         </div>
         <div class="stat-divider"></div>
-        <div class="stat-footer"><a href="#plans" data-section="Plans">See details</a><span></span></div>
-        <div class="stat-footer"><span>Seats used</span><strong>38 / 50</strong></div>
+        <div class="stat-footer"><a href="{% url 'game:section' 'plan' %}" data-section="Plans">See details</a><span></span></div>
+        <div class="stat-footer"><span>Seats used</span><strong>{{ stats.seats_used }} / {{ stats.seat_limit }}</strong></div>
       </article>
     </section>
 
-    <div class="dashboard-row dashboard-row-main">
-      <section class="panel scenarios-panel" aria-labelledby="scenarios-heading">
-        <div class="panel-heading scenarios-heading">
-          <div>
-            <p class="eyebrow">Practice library</p>
-            <h2 id="scenarios-heading">Scenarios</h2>
-          </div>
-          <button class="text-button" type="button" data-create-scenario>Create scenario</button>
-        </div>
-
-        <div class="tab-list" role="tablist" aria-label="Filter scenarios">
-          <button class="tab-button is-selected" type="button" role="tab" id="tab-all" aria-selected="true" aria-controls="scenario-results" tabindex="0" data-scenario-tab="All">All</button>
-          <button class="tab-button" type="button" role="tab" id="tab-phishing" aria-selected="false" aria-controls="scenario-results" tabindex="-1" data-scenario-tab="Phishing">Phishing</button>
-          <button class="tab-button" type="button" role="tab" id="tab-legitimate" aria-selected="false" aria-controls="scenario-results" tabindex="-1" data-scenario-tab="Legitimate">Legitimate</button>
-          <button class="tab-button" type="button" role="tab" id="tab-draft" aria-selected="false" aria-controls="scenario-results" tabindex="-1" data-scenario-tab="Draft">Draft</button>
-        </div>
-
-        <div class="scenario-list-wrap">
-          <div class="scenario-list" id="scenario-results" role="tabpanel" aria-labelledby="tab-all" data-scenario-list aria-live="polite" aria-busy="true">
-            <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
-          </div>
-          <div class="empty-state" data-scenario-empty hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4M12 16h.01"/></svg>
-            <h3 data-scenario-empty-title>No scenarios in this view</h3>
-            <p data-scenario-empty-message>Choose another tab or create a scenario to get started.</p>
-            <button class="secondary-button" type="button" data-create-scenario>Create scenario</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel chart-panel participation-panel" aria-labelledby="participation-heading">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Engagement</p>
-            <h2 id="participation-heading">Participation</h2>
-          </div>
-          <label class="select-label">Show
-            <select data-participation-period aria-label="Participation period">
-              <option value="weekly">Weekly</option>
-              <option value="monthly" selected>Monthly</option>
-            </select>
-          </label>
-        </div>
-        <p class="visually-hidden" id="participation-description">Line chart showing rounds played over time.</p>
-        <div class="chart-loading" data-participation-loading aria-hidden="true">
-          <span></span><span></span><span></span><span></span>
-        </div>
-        <div class="chart-canvas" data-participation-canvas hidden>
-          <svg class="line-chart" viewBox="0 0 640 286" role="img" aria-labelledby="participation-heading participation-description" data-participation-chart></svg>
-        </div>
-        <div class="chart-empty" data-participation-empty hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 6-7"/></svg>
-          <p>No rounds played yet</p>
-        </div>
-        <p class="chart-error" data-participation-error role="alert" hidden>Participation data could not be displayed.</p>
-      </section>
-    </div>
-
-    <div class="dashboard-row dashboard-row-lower">
-      <section class="panel activity-panel" aria-labelledby="activity-heading">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Latest activity</p>
-            <h2 id="activity-heading">Recently active</h2>
-          </div>
-          <button class="icon-button panel-more" type="button" aria-label="More recent activity actions" data-panel-more>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
-          </button>
-        </div>
-        <div class="activity-list" data-activity-list aria-live="polite">
-          <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
-        </div>
-        <div class="empty-state compact-empty" data-activity-empty hidden>
-          <p data-activity-empty-message>No recent activity yet</p>
-        </div>
-      </section>
-
-      <section class="panel chart-panel red-flags-panel" aria-labelledby="red-flags-heading">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Learning opportunities</p>
-            <h2 id="red-flags-heading">Most missed red flags</h2>
-          </div>
-          <label class="select-label">Show
-            <select data-red-flags-period aria-label="Red flags reporting period">
-              <option value="this-month" selected>This month</option>
-              <option value="last-month">Last month</option>
-            </select>
-          </label>
-        </div>
-        <p class="visually-hidden" id="red-flags-description">Donut chart showing the share of missed phishing red flags.</p>
-        <div class="donut-content" data-red-flags-content hidden>
-          <svg class="donut-chart" viewBox="0 0 220 220" role="img" aria-labelledby="red-flags-heading red-flags-description" data-red-flags-chart></svg>
-          <ul class="donut-legend" data-red-flags-legend></ul>
-        </div>
-        <div class="chart-loading donut-loading" data-red-flags-loading aria-hidden="true">
-          <span></span>
-        </div>
-        <div class="chart-empty" data-red-flags-empty hidden>
-          <p>No rounds played yet</p>
-        </div>
-      </section>
-    </div>
   </div>
 
   <section class="panel coming-soon-view" data-coming-soon-view aria-labelledby="coming-soon-heading" hidden>
@@ -181,43 +75,6 @@
   </section>
 </div>
 
-<template id="scenario-row-template">
-  <article class="scenario-row">
-    <div class="scenario-icon-tile" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
-    </div>
-    <div class="scenario-copy">
-      <h3 data-scenario-title></h3>
-      <p><span data-scenario-category></span><span class="meta-separator" aria-hidden="true">·</span><span data-scenario-kind></span></p>
-    </div>
-    <div class="scenario-metrics">
-      <span><strong data-scenario-time></strong><small>Avg. response</small></span>
-      <span><strong data-scenario-attempts></strong><small>Attempts</small></span>
-    </div>
-    <span class="status-pill" data-scenario-status></span>
-    <div class="row-actions">
-      <button class="icon-button row-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for scenario" data-row-menu>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
-      </button>
-      <div class="row-menu" role="menu" hidden>
-        <button type="button" role="menuitem" tabindex="-1" data-row-action="View details">View details</button>
-        <button type="button" role="menuitem" tabindex="-1" data-row-action="Edit scenario">Edit scenario</button>
-      </div>
-    </div>
-  </article>
-</template>
-
-<template id="activity-row-template">
-  <article class="activity-row">
-    <div class="initials-avatar" aria-hidden="true" data-activity-initials></div>
-    <div class="activity-person">
-      <h3 data-activity-name></h3>
-      <p data-activity-team></p>
-    </div>
-    <p class="activity-round" data-activity-round></p>
-    <strong class="activity-score" data-activity-score></strong>
-  </article>
-</template>
 {% endblock %}
 
 {% block scripts %}

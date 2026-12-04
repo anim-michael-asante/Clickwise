@@ -40,7 +40,7 @@
           {% endif %}
 
           <div class="form-field{% if form.username.errors %} is-invalid{% endif %}">
-            <label for="{{ form.username.id_for_label }}">User Name</label>
+            <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
             {{ form.username }}
             <span class="field-error" id="{{ form.username.id_for_label }}-error">
               {% if form.username.errors %}{{ form.username.errors.0 }}{% endif %}
