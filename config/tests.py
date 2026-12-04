@@ -1,0 +1,100 @@
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+
+class AuthPageRouteTests(TestCase):
+    def test_home_redirects_to_sign_up(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertRedirects(response, reverse('signup'))
+
+    def test_sign_up_without_trailing_slash_redirects(self):
+        response = self.client.get('/sign-up')
+
+        self.assertRedirects(response, reverse('signup'), status_code=301)
+
+    def test_auth_pages_render_their_forms_and_assets(self):
+        for route_name, heading in (
+            ('signup', 'Create your account'),
+            ('login', 'Welcome back'),
+            ('password_reset', 'Reset your password'),
+        ):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, heading)
+                self.assertContains(response, '/static/auth/auth.css')
+                self.assertContains(response, '/static/auth/auth.js')
+                if route_name == 'password_reset':
+                    self.assertContains(response, 'class="submit-button" type="button"')
+                else:
+                    self.assertContains(response, 'method="post"')
+                    self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+    def test_sign_up_page_includes_password_confirmation_and_policy_links(self):
+        response = self.client.get(reverse('signup'))
+
+        self.assertContains(response, 'id="id_password2"')
+        self.assertContains(response, 'name="middle_name"')
+        self.assertContains(response, 'Terms and Conditions')
+        self.assertContains(response, 'Cookies Policy')
+        self.assertContains(response, 'Usage Policy')
+
+    def test_login_uses_signup_page_layout_and_branding(self):
+        response = self.client.get(reverse('login'))
+
+        self.assertContains(response, 'class="auth-layout signup-layout login-layout"')
+        self.assertContains(response, 'class="login-hero signup-hero"')
+        self.assertContains(response, 'class="auth-content signup-content"')
+        self.assertContains(response, 'class="brand"')
+        self.assertContains(response, 'Terms and Conditions')
+        self.assertContains(response, 'Cookies Policy')
+        self.assertContains(response, 'Usage Policy')
+
+    def test_signup_and_login_include_rotating_hero_messages(self):
+        for route_name in ('signup', 'login'):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+
+                self.assertContains(response, 'data-hero-rotator')
+                for step in range(4):
+                    self.assertContains(response, f'data-hero-step="{step}"')
+
+    def test_login_rejects_post_without_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(reverse('login'), {
+            'username': 'avery_lee',
+            'password': 'River!Cedar_927',
+        })
+
+        self.assertEqual(response.status_code, 403)
+
+    @override_settings(AXES_FAILURE_LIMIT=2)
+    def test_login_locks_out_repeated_failed_attempts(self):
+        response = self.client.post(reverse('login'), {
+            'username': 'avery_lee',
+            'password': 'incorrect-password',
+        })
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(reverse('login'), {
+            'username': 'avery_lee',
+            'password': 'incorrect-password',
+        })
+        self.assertEqual(response.status_code, 429)
+
+    def test_signup_rejects_post_without_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(reverse('signup'), {
+            'first_name': 'Avery',
+            'last_name': 'Lee',
+            'username': 'avery_lee',
+            'email': 'avery@example.test',
+            'password1': 'River!Cedar_927',
+            'password2': 'River!Cedar_927',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(get_user_model().objects.filter(username='avery_lee').exists())

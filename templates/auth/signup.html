@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  {% load static %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create a Clickwise account.">
+  <title>Sign up | Clickwise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'auth/auth.css' %}">
+  <script src="{% static 'auth/auth.js' %}" defer></script>
+</head>
+<body>
+  <main class="auth-layout signup-layout">
+    <aside class="login-hero signup-hero" aria-label="Welcome to Clickwise">
+      <a class="login-hero-brand" href="{% url 'home' %}" aria-label="Clickwise home">
+        <span class="brand-wordmark">click<span class="brand-wordmark-accent">wise</span></span>
+      </a>
+      {% include "auth/partials/hero_message.html" %}
+    </aside>
+
+    <section class="auth-panel" aria-labelledby="form-title">
+      <div class="auth-content signup-content">
+        <a class="brand" href="{% url 'home' %}" aria-label="Clickwise home">
+          <span class="brand-wordmark">click<span class="brand-wordmark-accent">wise</span></span>
+        </a>
+        <h1 id="form-title">Create your account</h1>
+        <p class="form-intro">Start building safer habits with your team.</p>
+
+        <form class="auth-form" method="post" action="{% url 'signup' %}" data-auth-form="signup" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="form-message" data-form-message data-kind="error" role="alert">
+              {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+            </div>
+          {% else %}
+            <p class="form-message" data-form-message role="status" aria-live="polite" hidden></p>
+          {% endif %}
+
+          <div class="form-field{% if form.first_name.errors %} is-invalid{% endif %}">
+            <label for="id_first_name">First name</label>
+            <input id="id_first_name" name="first_name" type="text" autocomplete="given-name" maxlength="150" data-trim="true" value="{{ form.first_name.value|default_if_none:'' }}" aria-describedby="id_first_name-error" aria-invalid="{% if form.first_name.errors %}true{% else %}false{% endif %}" placeholder="First name" required>
+            <span class="field-error" id="id_first_name-error">{% if form.first_name.errors %}{{ form.first_name.errors.0 }}{% endif %}</span>
+          </div>
+
+          <div class="form-field{% if form.middle_name.errors %} is-invalid{% endif %}">
+            <label for="id_middle_name">Middle name <span class="optional-label">(optional)</span></label>
+            <input id="id_middle_name" name="middle_name" type="text" autocomplete="additional-name" maxlength="150" value="{{ form.middle_name.value|default_if_none:'' }}" aria-describedby="id_middle_name-error" aria-invalid="{% if form.middle_name.errors %}true{% else %}false{% endif %}" placeholder="Middle name">
+            <span class="field-error" id="id_middle_name-error">{% if form.middle_name.errors %}{{ form.middle_name.errors.0 }}{% endif %}</span>
+          </div>
+
+          <div class="form-field{% if form.last_name.errors %} is-invalid{% endif %}">
+            <label for="id_last_name">Last name</label>
+            <input id="id_last_name" name="last_name" type="text" autocomplete="family-name" maxlength="150" data-trim="true" value="{{ form.last_name.value|default_if_none:'' }}" aria-describedby="id_last_name-error" aria-invalid="{% if form.last_name.errors %}true{% else %}false{% endif %}" placeholder="Last name" required>
+            <span class="field-error" id="id_last_name-error">{% if form.last_name.errors %}{{ form.last_name.errors.0 }}{% endif %}</span>
+          </div>
+
+          <div class="form-field{% if form.username.errors %} is-invalid{% endif %}">
+            <label for="id_username">Username</label>
+            <input id="id_username" name="username" type="text" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" data-trim="true" value="{{ form.username.value|default_if_none:'' }}" aria-describedby="id_username-help id_username-error" aria-invalid="{% if form.username.errors %}true{% else %}false{% endif %}" placeholder="Choose a username" required>
+            <span class="field-hint" id="id_username-help">3–30 letters, numbers, periods, underscores, or hyphens. Usernames are case-insensitive.</span>
+            <span class="field-error" id="id_username-error">{% if form.username.errors %}{{ form.username.errors.0 }}{% endif %}</span>
+          </div>
+
+          <div class="form-field{% if form.email.errors %} is-invalid{% endif %}">
+            <label for="id_email">Email</label>
+            <input id="id_email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ form.email.value|default_if_none:'' }}" aria-describedby="id_email-error" aria-invalid="{% if form.email.errors %}true{% else %}false{% endif %}" placeholder="you@company.com" required>
+            <span class="field-error" id="id_email-error">{% if form.email.errors %}{{ form.email.errors.0 }}{% endif %}</span>
+          </div>
+
+          <div class="form-field{% if form.password1.errors %} is-invalid{% endif %}">
+            <label for="id_password1">Password</label>
+            <div class="password-control">
+              <input id="id_password1" name="password1" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-strength-label password-strength id_password1-error" placeholder="At least 8 characters" required>
+              <button class="password-toggle" type="button" data-password-toggle="id_password1" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <span class="field-error" id="id_password1-error">{% if form.password1.errors %}{{ form.password1.errors.0 }}{% endif %}</span>
+            <div class="strength-meter" id="password-strength" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-valuetext="Use 8 or more characters.">
+              <span class="strength-segment"></span><span class="strength-segment"></span><span class="strength-segment"></span>
+            </div>
+            <span class="strength-label" id="password-strength-label" data-strength-label>Use 8 or more characters.</span>
+          </div>
+
+          <div class="form-field{% if form.password2.errors %} is-invalid{% endif %}">
+            <label for="id_password2">Confirm password</label>
+            <div class="password-control">
+              <input id="id_password2" name="password2" type="password" autocomplete="new-password" minlength="8" aria-describedby="id_password2-error" placeholder="Re-enter your password" required>
+              <button class="password-toggle" type="button" data-password-toggle="id_password2" aria-label="Show confirm password" aria-pressed="false">Show</button>
+            </div>
+            <span class="field-error" id="id_password2-error">{% if form.password2.errors %}{{ form.password2.errors.0 }}{% endif %}</span>
+          </div>
+
+          <button class="submit-button" type="submit">Create account</button>
+        </form>
+
+        <p class="switch-form">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+        {% include "auth/partials/legal_links.html" %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

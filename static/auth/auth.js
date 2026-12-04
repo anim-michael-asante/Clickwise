@@ -1,0 +1,226 @@
+const authForms = document.querySelectorAll("[data-auth-form]");
+
+function showFieldError(input, message) {
+  const field = input.closest(".form-field");
+  const error = document.getElementById(`${input.id}-error`);
+  field.classList.toggle("is-invalid", Boolean(message));
+  input.setAttribute("aria-invalid", message ? "true" : "false");
+  error.textContent = message || "";
+}
+
+function validationMessage(input) {
+  if (input.validity.valueMissing || (input.dataset.trim === "true" && !input.value.trim())) {
+    return "This field is required.";
+  }
+  if (input.validity.typeMismatch) {
+    return "Enter a valid email address.";
+  }
+  if (input.validity.patternMismatch) {
+    return "Use 3–30 letters, numbers, periods, underscores, or hyphens; start with a letter or number.";
+  }
+  if (input.validity.tooShort) {
+    return `Use at least ${input.minLength} characters.`;
+  }
+  if (input.validity.tooLong) {
+    return `Use ${input.maxLength} characters or fewer.`;
+  }
+  if (
+    input.name === "password2" &&
+    input.value !== document.querySelector("[name='password1']").value
+  ) {
+    return "Passwords do not match.";
+  }
+  return "";
+}
+
+function findFirstInvalidField(fields) {
+  let firstInvalidField;
+  for (const field of fields) {
+    const error = validationMessage(field);
+    showFieldError(field, error);
+    if (error && !firstInvalidField) {
+      firstInvalidField = field;
+    }
+  }
+  return firstInvalidField;
+}
+
+for (const form of authForms) {
+  const fields = [...form.querySelectorAll("input[required]")];
+  const message = form.querySelector("[data-form-message]");
+  const submitButton = form.querySelector(".submit-button");
+
+  for (const field of fields) {
+    field.addEventListener("blur", () => {
+      field.dataset.touched = "true";
+      showFieldError(field, validationMessage(field));
+    });
+    field.addEventListener("input", () => {
+      if (field.dataset.touched === "true" || field.getAttribute("aria-invalid") === "true") {
+        showFieldError(field, validationMessage(field));
+      }
+      if (field.name === "password1") {
+        const confirmation = form.querySelector("[name='password2']");
+        if (confirmation && (confirmation.dataset.touched === "true" || confirmation.getAttribute("aria-invalid") === "true")) {
+          showFieldError(confirmation, validationMessage(confirmation));
+        }
+      }
+      if (
+        message.dataset.kind === "error" &&
+        fields.every((requiredField) => !validationMessage(requiredField))
+      ) {
+        message.hidden = true;
+      }
+    });
+  }
+
+  if (form.dataset.authForm === "password-reset") {
+    submitButton.addEventListener("click", () => {
+      const firstInvalidField = findFirstInvalidField(fields);
+      if (firstInvalidField) {
+        message.dataset.kind = "error";
+        message.textContent = "Please correct the highlighted fields.";
+        message.hidden = false;
+        firstInvalidField.focus();
+        return;
+      }
+
+      message.dataset.kind = "info";
+      message.textContent = "Password recovery is not connected yet. No email was sent.";
+      message.hidden = false;
+    });
+  } else {
+    form.addEventListener("submit", (event) => {
+      const firstInvalidField = findFirstInvalidField(fields);
+      if (firstInvalidField) {
+        event.preventDefault();
+        message.dataset.kind = "error";
+        message.textContent = "Please correct the highlighted fields.";
+        message.hidden = false;
+        firstInvalidField.focus();
+        return;
+      }
+
+      message.hidden = true;
+      submitButton.disabled = true;
+      submitButton.textContent = form.dataset.authForm === "signup"
+        ? "Creating account..."
+        : "Signing in...";
+    });
+  }
+}
+
+for (const toggle of document.querySelectorAll("[data-password-toggle]")) {
+  toggle.addEventListener("click", () => {
+    const input = document.getElementById(toggle.dataset.passwordToggle);
+    const isVisible = input.type === "text";
+    const fieldName = input.name === "password2" ? "confirm password" : "password";
+    input.type = isVisible ? "password" : "text";
+    toggle.textContent = isVisible ? "Show" : "Hide";
+    toggle.setAttribute("aria-label", `${isVisible ? "Show" : "Hide"} ${fieldName}`);
+    toggle.setAttribute("aria-pressed", String(!isVisible));
+    input.focus();
+  });
+}
+
+const securityInsights = [
+  {
+    text: "A pause before you click can prevent hours of recovery.",
+    caption: "Pause, then verify",
+  },
+  {
+    text: "Check where a link leads before you trust where it says it goes.",
+    caption: "Verify the destination",
+  },
+  {
+    text: "Unexpected urgency is a cue to slow down and ask a second question.",
+    caption: "Notice the pressure",
+  },
+];
+
+const heroMessages = [
+  "Welcome to Clickwise",
+  ...securityInsights.map((insight) => insight.text),
+];
+
+for (const rotator of document.querySelectorAll("[data-hero-rotator]")) {
+  const steps = [...rotator.parentElement.querySelectorAll("[data-hero-step]")];
+  let currentMessage = 0;
+
+  function showMessage(index) {
+    currentMessage = (index + heroMessages.length) % heroMessages.length;
+    rotator.textContent = heroMessages[currentMessage];
+    steps.forEach((step, stepIndex) => {
+      step.setAttribute("aria-pressed", String(stepIndex === currentMessage));
+    });
+  }
+
+  steps.forEach((step) => {
+    step.addEventListener("click", () => {
+      showMessage(Number(step.dataset.heroStep));
+    });
+  });
+
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.setInterval(() => {
+      showMessage(currentMessage + 1);
+    }, 60000);
+  }
+}
+
+const quoteCarousel = document.querySelector("[data-quote-carousel]");
+if (quoteCarousel) {
+  const quoteText = quoteCarousel.querySelector("[data-quote-text]");
+  const quoteCaption = quoteCarousel.querySelector("[data-quote-caption]");
+  const quotePosition = quoteCarousel.querySelector("[data-quote-position]");
+  const quoteDots = [...quoteCarousel.querySelectorAll("[data-quote-dot]")];
+  let currentQuote = 0;
+
+  function showQuote(index) {
+    currentQuote = (index + securityInsights.length) % securityInsights.length;
+    quoteText.textContent = securityInsights[currentQuote].text;
+    quoteCaption.textContent = securityInsights[currentQuote].caption;
+    quotePosition.textContent = `Insight ${currentQuote + 1} of ${securityInsights.length}`;
+    quoteDots.forEach((dot, dotIndex) => {
+      dot.setAttribute("aria-pressed", String(dotIndex === currentQuote));
+    });
+  }
+
+  quoteCarousel.querySelector("[data-quote-previous]").addEventListener("click", () => {
+    showQuote(currentQuote - 1);
+  });
+  quoteCarousel.querySelector("[data-quote-next]").addEventListener("click", () => {
+    showQuote(currentQuote + 1);
+  });
+  quoteDots.forEach((dot) => {
+    dot.addEventListener("click", () => {
+      showQuote(Number(dot.dataset.quoteDot));
+    });
+  });
+}
+
+const signupPassword = document.querySelector("[data-auth-form='signup'] #id_password1");
+if (signupPassword) {
+  const meter = document.getElementById("password-strength");
+  const label = document.querySelector("[data-strength-label]");
+  signupPassword.addEventListener("input", () => {
+    const length = signupPassword.value.length;
+    const strength = length === 0 ? 0 : length < 8 ? 1 : length < 12 ? 2 : 3;
+    const labels = ["Use 8 or more characters.", "Too short", "Fair", "Strong"];
+    meter.dataset.strength = String(strength);
+    meter.setAttribute("aria-valuenow", String(strength));
+    meter.setAttribute("aria-valuetext", labels[strength]);
+    label.textContent = labels[strength];
+  });
+}
+
+for (const link of document.querySelectorAll("[data-policy-placeholder]")) {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    const form = link.closest(".auth-content").querySelector("[data-auth-form]");
+    const message = form.querySelector("[data-form-message]");
+    message.dataset.kind = "info";
+    message.textContent = `${link.dataset.policyPlaceholder} will be added later.`;
+    message.hidden = false;
+  });
+}
