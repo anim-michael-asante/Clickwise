@@ -10,8 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'auth/auth.css' %}">
   <script src="{% static 'auth/auth.js' %}" defer></script>
+  <script src="{% static 'js/idle-timeout.js' %}" defer></script>
 </head>
-<body>
+<body data-idle-timeout-seconds="900">
   <main class="auth-layout">
     {% include "auth/partials/story_panel.html" %}
 
@@ -22,7 +23,7 @@
         </a>
         <h1 id="form-title">Welcome, {{ request.user.first_name }}.</h1>
         <p class="form-intro">Your account is ready. Clickwise campaign tools are coming soon.</p>
-        <form method="post" action="{% url 'logout' %}" class="workspace-actions">
+        <form method="post" action="{% url 'logout' %}" class="workspace-actions" data-session-logout>
           {% csrf_token %}
           <button class="submit-button" type="submit">Sign out</button>
         </form>

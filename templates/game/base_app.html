@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body data-idle-timeout-seconds="900">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Close navigation" hidden></button>
 
@@ -73,7 +73,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
         <span>Support</span>
       </a>
-      <form method="post" action="{% url 'logout' %}" class="logout-form">
+      <form method="post" action="{% url 'logout' %}" class="logout-form" data-session-logout>
         {% csrf_token %}
         <button class="sidebar-link logout-button" type="submit">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
@@ -125,6 +125,7 @@
   </div>
 
   <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/idle-timeout.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

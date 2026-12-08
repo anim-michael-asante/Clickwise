@@ -2,8 +2,9 @@ import hashlib
 import hmac
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model, login
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse
@@ -14,6 +15,18 @@ from django.views.generic.edit import FormView
 from .forms import SignUpForm, UsernameAuthenticationForm
 
 User = get_user_model()
+
+
+class ClickwiseLogoutView(LogoutView):
+    def post(self, request, *args, **kwargs):
+        timed_out = request.POST.get('session_timeout') == '1'
+        response = super().post(request, *args, **kwargs)
+        if timed_out:
+            messages.info(
+                request,
+                'You were signed out after a period of inactivity. Please sign in again.',
+            )
+        return response
 
 
 class SignUpView(FormView):

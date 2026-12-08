@@ -29,6 +29,12 @@
         <h1 id="form-title">Login</h1>
         <p class="form-intro">Welcome back! Please log in to your account.</p>
 
+        {% if messages %}
+          <div class="form-message" role="status" aria-live="polite">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+          </div>
+        {% endif %}
+
         <form class="auth-form" method="post" action="{% url 'login' %}" data-auth-form="login" novalidate>
           {% csrf_token %}
           {% if form.non_field_errors %}
