@@ -6,6 +6,11 @@ import sys
 
 def main():
     """Run administrative tasks."""
+    # `runserver` is Django's local development server. Default it to debug
+    # mode for local use, while preserving an explicitly configured value.
+    if sys.argv[1:2] == ['runserver']:
+        os.environ.setdefault('DJANGO_DEBUG', 'true')
+
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
     try:
         from django.core.management import execute_from_command_line
