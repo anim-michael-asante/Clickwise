@@ -12,15 +12,12 @@ from game.models import (
     TrainingRound,
 )
 
-from .mock import paths_for_page
-
-
 class LearningPathPageTests(TestCase):
     def test_anonymous_visitors_are_sent_to_login(self):
         response = self.client.get(reverse('learn:paths'))
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('learn:paths')}")
 
-    def test_participant_sees_the_mock_paths_and_safe_template(self):
+    def test_participant_sees_an_empty_library_without_sample_content(self):
         user = get_user_model().objects.create_user(
             username='learner', password='test-only-password', first_name='Ama', last_name='K.',
         )
@@ -29,21 +26,15 @@ class LearningPathPageTests(TestCase):
         response = self.client.get(reverse('learn:paths'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['paths']), 12)
+        self.assertEqual(len(response.context['paths']), 0)
         self.assertContains(response, 'Learn to Spot Phishing')
-        self.assertContains(response, 'Sample data')
-        self.assertContains(response, 'Mobile Money Scams')
+        self.assertContains(response, 'No learning paths yet')
+        self.assertNotContains(response, 'Sample data')
+        self.assertNotContains(response, 'Mobile Money Scams')
         self.assertNotContains(response, 'style=')
         self.assertNotContains(response, 'onclick=')
         self.assertNotContains(response, 'onerror=')
         self.assertContains(response, 'aria-current="page"')
-
-    def test_learning_paths_do_not_show_mock_progress(self):
-        by_slug = {item['slug']: item for item in paths_for_page()}
-        self.assertIsNone(by_slug['phishing-101']['progress'])
-        self.assertEqual(by_slug['phishing-101']['status'], 'not-started')
-        self.assertEqual(by_slug['mobile-money-scams']['status'], 'not-started')
-        self.assertEqual(by_slug['reporting-suspicious-messages']['status'], 'not-started')
 
     def test_learning_header_shows_the_signed_in_users_real_points_and_streak(self):
         user = get_user_model().objects.create_user(
@@ -98,7 +89,6 @@ class LearningPathPageTests(TestCase):
         detail = self.client.get(reverse('learn:path-detail', args=['phishing-101']))
         placeholder = self.client.get(reverse('learn:coming-soon', args=['modules']))
         missing = self.client.get(reverse('learn:path-detail', args=['unknown-path']))
-        self.assertEqual(detail.status_code, 200)
-        self.assertContains(detail, 'Phishing 101 is coming soon')
+        self.assertEqual(detail.status_code, 404)
         self.assertContains(placeholder, 'Modules is coming soon')
         self.assertEqual(missing.status_code, 404)

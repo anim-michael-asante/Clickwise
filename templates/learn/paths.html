@@ -4,13 +4,12 @@
 {% block participant_content %}
 <section class="learn-hero" aria-labelledby="learn-title">
   <div class="hero-copy">
-    <div class="hero-eyebrow"><p class="section-kicker">CLICKWISE LEARNING</p><span class="sample-badge">Sample data</span></div>
+    <div class="hero-eyebrow"><p class="section-kicker">CLICKWISE LEARNING</p></div>
     <h1 id="learn-title">Learn to Spot Phishing</h1>
     <p class="hero-description">Build everyday skills to pause, check a message, and choose a safer next step.</p>
     <div class="hero-summary">
       <div class="hero-stats" aria-label="Learning library summary">
-        <div><strong>{{ learning_path_count }}</strong><span>Learning paths</span></div>
-        <div><strong>40+</strong><span>Practice emails</span></div>
+        <div><strong>{{ learning_path_count }}</strong><span>Published learning paths</span></div>
       </div>
       <div class="hero-actions">
         <a class="primary-link" href="{% url 'game:player-play-page' %}">{% lucide 'play' %}<span>Play a round</span></a>
@@ -48,7 +47,7 @@
     <div><p class="section-kicker">START WITH THE BASICS</p><h2 id="paths-heading">Learning Paths</h2><p>Choose a path and build practical skills at your own pace.</p></div>
   </div>
 
-  <div class="path-controls" aria-label="Search and filter learning paths">
+  {% if paths %}<div class="path-controls" aria-label="Search and filter learning paths">
     <label class="path-search"><span class="visually-hidden">Search learning paths</span>{% lucide 'search' %}<input id="path-search" type="search" name="q" placeholder="Search learning paths" autocomplete="off" data-path-search></label>
     <label class="filter-select"><span class="visually-hidden">Filter by difficulty</span><select id="difficulty-filter" data-difficulty-filter><option value="all">Difficulty: All</option><option value="easy">Easy</option><option value="intermediate">Intermediate</option><option value="hard">Hard</option></select>{% lucide 'chevron-down' %}</label>
     <label class="filter-select"><span class="visually-hidden">Filter by status</span><select id="status-filter" data-status-filter><option value="all">Status: All</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select>{% lucide 'chevron-down' %}</label>
@@ -60,8 +59,10 @@
     <span><i class="difficulty-dot difficulty-dot--intermediate" aria-hidden="true"></i>Intermediate</span>
     <span><i class="difficulty-dot difficulty-dot--hard" aria-hidden="true"></i>Hard</span>
   </div>
+  {% endif %}
   {% if continue_path %}<aside class="continue-strip">{% lucide 'play-circle' %}<span>Continue where you left off: {{ continue_path.title }}</span><a href="{% url 'learn:path-detail' continue_path.slug %}">Continue</a></aside>{% endif %}
   <p class="learn-error" role="alert" hidden data-learn-error>Learning paths could not be prepared. <button type="button" data-retry>Try again</button></p>
+  {% if paths %}
   <div class="path-grid" data-path-grid aria-label="Learning paths">
     {% for path in paths %}
     <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.difficulty }}, {{ path.lessons }} lessons, {{ path.minutes }} minutes{% if path.progress is not None %}, {{ path.progress }} percent complete{% endif %}" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.difficulty|lower }}" data-status="{{ path.status }}">
@@ -84,6 +85,9 @@
     {% for _ in '1234' %}<div class="skeleton-card"><div class="skeleton-block skeleton-art"></div><div class="skeleton-block skeleton-copy short"></div><div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy"></div></div>{% endfor %}
   </div>
   <div class="no-results" hidden data-no-results>{% lucide 'search' 'no-results-icon' %}<h3>No paths match your search</h3><p>Try another word or clear the filters.</p><button class="secondary-button" type="button" data-clear-filters-empty>Clear filters</button></div>
+  {% else %}
+  <div class="no-results library-empty" role="status">{% lucide 'book-open-check' 'no-results-icon' %}<h3>No learning paths yet</h3><p>Learning paths will appear here when published.</p></div>
+  {% endif %}
 </section>
 <button class="back-to-top" type="button" aria-label="Back to top" data-back-to-top hidden>{% lucide 'arrow-up' %}</button>
 
