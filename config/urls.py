@@ -15,17 +15,43 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import include, path
-from django.views.generic import TemplateView
 
-from accounts.views import ClickwiseLoginView, ClickwiseLogoutView, SignUpView, home
+from accounts.views import (
+    ClickwiseLoginView,
+    ClickwiseLogoutView,
+    ClickwisePasswordResetConfirmView,
+    ClickwisePasswordResetView,
+    SignUpView,
+    home,
+)
 
 urlpatterns = [
     path('', home, name='home'),
     path('sign-up/', SignUpView.as_view(), name='signup'),
     path('login/', ClickwiseLoginView.as_view(), name='login'),
     path('logout/', ClickwiseLogoutView.as_view(next_page='login'), name='logout'),
-    path('forgot-password/', TemplateView.as_view(template_name='auth/password_reset.html'), name='password_reset'),
+    path('forgot-password/', ClickwisePasswordResetView.as_view(), name='password_reset'),
+    path(
+        'forgot-password/sent/',
+        auth_views.PasswordResetDoneView.as_view(
+            template_name='auth/password_reset_done.html',
+        ),
+        name='password_reset_done',
+    ),
+    path(
+        'reset/<uidb64>/<token>/',
+        ClickwisePasswordResetConfirmView.as_view(),
+        name='password_reset_confirm',
+    ),
+    path(
+        'reset/complete/',
+        auth_views.PasswordResetCompleteView.as_view(
+            template_name='auth/password_reset_complete.html',
+        ),
+        name='password_reset_complete',
+    ),
     path('dashboard/', include('game.urls')),
     path('learn/', include('learn.urls')),
     path('admin/', admin.site.urls),

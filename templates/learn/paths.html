@@ -47,7 +47,6 @@
   <div class="path-controls">
     <label class="path-search"><span class="visually-hidden">Search learning paths</span>{% lucide 'search' %}<input id="path-search" type="search" name="q" placeholder="Search learning paths" autocomplete="off" data-path-search></label>
     <label class="filter-select"><span class="visually-hidden">Filter by difficulty</span><select id="difficulty-filter" data-difficulty-filter><option value="all">Difficulty: All</option><option value="easy">Easy</option><option value="intermediate">Intermediate</option><option value="hard">Hard</option></select>{% lucide 'chevron-down' %}</label>
-    <label class="filter-select"><span class="visually-hidden">Filter by status</span><select id="status-filter" data-status-filter><option value="all">Status: All</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select>{% lucide 'chevron-down' %}</label>
   </div>
   <p class="learn-error" role="alert" hidden data-learn-error>Learning paths could not be prepared. <button type="button" data-retry>Try again</button></p>
   <div class="path-grid" data-path-grid aria-label="Learning paths">

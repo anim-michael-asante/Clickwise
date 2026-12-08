@@ -4,12 +4,17 @@ import hmac
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import (
+    LoginView,
+    LogoutView,
+    PasswordResetConfirmView,
+    PasswordResetView,
+)
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.views.generic.edit import FormView
 
 from .forms import SignUpForm, UsernameAuthenticationForm
@@ -104,6 +109,56 @@ class ClickwiseLoginView(LoginView):
         max_age = 60 * 60 * 24 * 30 if self.request.POST.get('remember_me') else 0
         self.request.session.set_expiry(max_age)
         return response
+
+
+class ClickwisePasswordResetView(PasswordResetView):
+    template_name = 'auth/password_reset.html'
+    email_template_name = 'auth/password_reset_email.txt'
+    subject_template_name = 'auth/password_reset_subject.txt'
+    success_url = reverse_lazy('password_reset_done')
+    rate_limit = 10
+    rate_window_seconds = 60 * 60
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.method == 'POST' and self._rate_limited(request):
+            return HttpResponse(
+                'Too many password reset requests. Please try again later.',
+                status=429,
+                headers={'Retry-After': str(self.rate_window_seconds)},
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+    def _rate_limited(self, request):
+        remote_addr = request.META.get('REMOTE_ADDR', '')
+        identity = hmac.new(
+            settings.SECRET_KEY.encode(),
+            remote_addr.encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        cache_key = f'clickwise:password-reset:{identity}'
+        try:
+            if cache.add(cache_key, 1, timeout=self.rate_window_seconds):
+                return False
+            try:
+                attempts = cache.incr(cache_key)
+            except ValueError:
+                if cache.add(cache_key, 1, timeout=self.rate_window_seconds):
+                    return False
+                attempts = cache.incr(cache_key)
+        except Exception:
+            return True
+        return attempts > self.rate_limit
+
+
+class ClickwisePasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'auth/password_reset_confirm.html'
+    success_url = reverse_lazy('password_reset_complete')
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields['new_password1'].widget.attrs['autocomplete'] = 'new-password'
+        form.fields['new_password2'].widget.attrs['autocomplete'] = 'new-password'
+        return form
 
 
 def home(request):

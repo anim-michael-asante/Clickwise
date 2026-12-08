@@ -31,8 +31,8 @@
         <button class="header-icon-button notification-trigger" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="participant-notifications" data-notification-trigger>{% lucide 'bell' %}<span class="notification-dot" aria-hidden="true"></span></button>
         <div class="notification-popover" id="participant-notifications" hidden data-notification-popover><strong>All caught up</strong><p>You have no new notifications.</p></div>
       </div>
-      <span class="stat-chip points-chip" aria-label="{{ participant_points|default_if_none:120 }} points">{% lucide 'star' %}<strong>{{ participant_points|default_if_none:120 }}</strong></span>
-      <span class="stat-chip streak-chip" aria-label="{{ participant_streak|default_if_none:4 }} day streak">{% lucide 'flame' %}<strong>{{ participant_streak|default_if_none:4 }}</strong></span>
+      <span class="stat-chip points-chip" aria-label="{{ participant_points|default_if_none:0 }} points">{% lucide 'star' %}<strong>{{ participant_points|default_if_none:0 }}</strong></span>
+      <span class="stat-chip streak-chip" aria-label="{{ participant_streak|default_if_none:0 }} day streak">{% lucide 'flame' %}<strong>{{ participant_streak|default_if_none:0 }}</strong></span>
       <details class="avatar-menu">
         <summary aria-label="Open account menu"><span class="avatar-initials">{% if request.user.first_name %}{{ request.user.first_name|first|upper }}{% else %}{{ request.user.username|first|upper }}{% endif %}{% if request.user.last_name %}{{ request.user.last_name|first|upper }}{% endif %}</span></summary>
         <div class="avatar-popover">

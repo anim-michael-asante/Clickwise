@@ -5,19 +5,19 @@ LEARNING_PATHS = [
         'title': 'Phishing 101', 'slug': 'phishing-101', 'difficulty': 'Easy',
         'description': 'Learn what phishing is and the five signs that give it away.',
         'category': 'Foundations', 'colour': 'blue', 'icon': 'mail-warning',
-        'is_new': False, 'progress': 21,
+        'is_new': False, 'progress': None,
     },
     {
         'title': 'Spotting Fake Senders', 'slug': 'spotting-fake-senders', 'difficulty': 'Easy',
         'description': 'Check names, addresses and lookalike domains before you trust a message.',
         'category': 'Email safety', 'colour': 'sky', 'icon': 'scan-search',
-        'is_new': False, 'progress': 60,
+        'is_new': False, 'progress': None,
     },
     {
         'title': 'Link and URL Traps', 'slug': 'link-and-url-traps', 'difficulty': 'Intermediate',
         'description': 'Read links properly and spot hidden destinations before you tap.',
         'category': 'Email safety', 'colour': 'purple', 'icon': 'link-2',
-        'is_new': False, 'progress': 3,
+        'is_new': False, 'progress': None,
     },
     {
         'title': 'Mobile Money Scams', 'slug': 'mobile-money-scams', 'difficulty': 'Easy',
@@ -41,7 +41,7 @@ LEARNING_PATHS = [
         'title': 'Password and MFA Safety', 'slug': 'password-and-mfa-safety', 'difficulty': 'Intermediate',
         'description': 'Resets, expiry notices and approval-fatigue attacks.',
         'category': 'Account safety', 'colour': 'sky', 'icon': 'key-round',
-        'is_new': False, 'progress': 11,
+        'is_new': False, 'progress': None,
     },
     {
         'title': 'WhatsApp and SMS Scams', 'slug': 'whatsapp-and-sms-scams', 'difficulty': 'Easy',
@@ -65,7 +65,7 @@ LEARNING_PATHS = [
         'title': 'Reporting Suspicious Messages', 'slug': 'reporting-suspicious-messages', 'difficulty': 'Easy',
         'description': 'Know what to do next and how to report a suspicious message.',
         'category': 'Foundations', 'colour': 'green', 'icon': 'flag-triangle-right',
-        'is_new': False, 'progress': 100,
+        'is_new': False, 'progress': None,
     },
     {
         'title': 'Advanced Social Engineering', 'slug': 'advanced-social-engineering', 'difficulty': 'Hard',

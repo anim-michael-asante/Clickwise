@@ -36,6 +36,7 @@ from .models import (
     ScenarioAttempt,
     Team,
     TrainingRound,
+    TrainingRoundScenario,
     WeeklyLeaderboardReset,
 )
 
@@ -48,7 +49,7 @@ def _participant_membership(user):
     ).select_related('organization').order_by('joined_at').first())
 
 
-def _player_context(request):
+def player_context(request):
     membership = _participant_membership(request.user)
     if membership is None:
         return {'membership': None, 'team': None, 'points': 0, 'streak': 0, 'rank': None}
@@ -70,7 +71,7 @@ def _player_context(request):
 def player_home(request):
     if request.user.is_staff:
         return redirect('game:dashboard')
-    context = _player_context(request)
+    context = player_context(request)
     context.update({
         'active_nav': 'home',
         'initial_template': 'game/player/partials/home.html',
@@ -85,7 +86,7 @@ def player_home(request):
 def player_play_page(request):
     if request.user.is_staff:
         return redirect('game:dashboard')
-    context = _player_context(request)
+    context = player_context(request)
     membership = context['membership']
     context.update({
         'active_nav': 'play',
@@ -126,6 +127,94 @@ def start_round(request):
     membership = _participant_membership(request.user)
     if membership is None:
         return render(request, 'game/player/partials/empty.html', {'message': 'Ask your workspace admin to add you to a team before playing.'})
+
+    active_round = TrainingRound.objects.filter(
+        membership=membership,
+        status=TrainingRound.Status.IN_PROGRESS,
+    ).first()
+    if active_round:
+        assigned_scenarios = list(
+            active_round.scenario_assignments.select_related('scenario')
+            .order_by('position')
+        )
+        if not assigned_scenarios:
+            # Preserve the active selection for sessions created before
+            # scenario assignments were persisted on the round.
+            legacy_state = request.session.get('player_round') or {}
+            legacy_ids = legacy_state.get('scenario_ids')
+            if (
+                legacy_state.get('round_id') == active_round.pk
+                and isinstance(legacy_ids, list)
+                and 0 < len(legacy_ids) <= 10
+                and all(type(scenario_id) is int for scenario_id in legacy_ids)
+                and len(set(legacy_ids)) == len(legacy_ids)
+            ):
+                scenarios_by_id = {
+                    scenario.pk: scenario
+                    for scenario in Scenario.objects.filter(
+                        pk__in=legacy_ids,
+                        organization=membership.organization,
+                        status=Scenario.Status.LIVE,
+                    )
+                }
+                if set(scenarios_by_id) == set(legacy_ids):
+                    try:
+                        with transaction.atomic():
+                            TrainingRoundScenario.objects.bulk_create([
+                                TrainingRoundScenario(
+                                    training_round=active_round,
+                                    scenario=scenarios_by_id[scenario_id],
+                                    position=position,
+                                )
+                                for position, scenario_id in enumerate(legacy_ids)
+                            ])
+                    except IntegrityError:
+                        # A parallel request may have completed the backfill.
+                        pass
+                    assigned_scenarios = list(
+                        active_round.scenario_assignments.select_related('scenario')
+                        .order_by('position')
+                    )
+        if assigned_scenarios:
+            state = request.session.get('player_round') or {}
+            scenario_ids = [item.scenario_id for item in assigned_scenarios]
+            if state.get('round_id') == active_round.pk and state.get('scenario_ids') == scenario_ids:
+                index = state.get('index', 0)
+                if not isinstance(index, int) or not 0 <= index < len(assigned_scenarios):
+                    index = 0
+            else:
+                answered_ids = set(ScenarioAttempt.objects.filter(
+                    user=request.user,
+                    scenario_id__in=scenario_ids,
+                ).values_list('scenario_id', flat=True))
+                index = next((
+                    position for position, item in enumerate(assigned_scenarios)
+                    if item.scenario_id not in answered_ids
+                ), len(assigned_scenarios))
+
+            if index < len(assigned_scenarios):
+                request.session['player_round'] = {
+                    'round_id': active_round.pk,
+                    'scenario_ids': scenario_ids,
+                    'index': index,
+                    'shown_at': timezone.now().isoformat(),
+                }
+                scenario = assigned_scenarios[index].scenario
+                attempt = ScenarioAttempt.objects.filter(
+                    user=request.user, scenario=scenario,
+                ).first()
+                if attempt:
+                    return _render_feedback(request, attempt, request.session['player_round'])
+                return _render_current_play(request, membership, scenario)
+
+            active_round.status = TrainingRound.Status.COMPLETED
+            active_round.completed_at = timezone.now()
+            active_round.save(update_fields=('status', 'completed_at'))
+        else:
+            # Retire rounds created before assignments were persisted.
+            active_round.status = TrainingRound.Status.ABANDONED
+            active_round.save(update_fields=('status',))
+
     available = list(Scenario.objects.filter(
         organization=membership.organization, status=Scenario.Status.LIVE,
     ).exclude(attempts__user=request.user).order_by().distinct())
@@ -135,7 +224,34 @@ def start_round(request):
     secrets.SystemRandom().shuffle(available)
     selected = available[:10]
     round_number = (TrainingRound.objects.filter(membership=membership).aggregate(value=Coalesce(Max('round_number'), 0))['value'] or 0) + 1
-    training_round = TrainingRound.objects.create(membership=membership, round_number=round_number)
+    try:
+        with transaction.atomic():
+            training_round = TrainingRound.objects.create(
+                membership=membership,
+                round_number=round_number,
+            )
+            TrainingRoundScenario.objects.bulk_create([
+                TrainingRoundScenario(
+                    training_round=training_round,
+                    scenario=scenario,
+                    position=position,
+                )
+                for position, scenario in enumerate(selected)
+            ])
+    except IntegrityError:
+        # A parallel start request may have created the active round first.
+        training_round = TrainingRound.objects.filter(
+            membership=membership,
+            status=TrainingRound.Status.IN_PROGRESS,
+        ).first()
+        if training_round is None:
+            raise
+        selected = [item.scenario for item in (
+            training_round.scenario_assignments.select_related('scenario')
+            .order_by('position')
+        )]
+        if not selected:
+            raise
     request.session['player_round'] = {
         'round_id': training_round.pk,
         'scenario_ids': [s.pk for s in selected],
@@ -152,6 +268,14 @@ def _active_round(request, membership):
         status=TrainingRound.Status.IN_PROGRESS,
     ).first()
     ids = state.get('scenario_ids') or []
+    assigned_ids = list(
+        training_round.scenario_assignments.order_by('position')
+        .values_list('scenario_id', flat=True)
+    ) if training_round else []
+    if assigned_ids and ids != assigned_ids:
+        ids = assigned_ids
+        state['scenario_ids'] = assigned_ids
+        request.session['player_round'] = state
     index = state.get('index', -1)
     if not training_round or not isinstance(index, int) or index < 0 or index >= len(ids):
         return None, None, state
@@ -286,7 +410,7 @@ def player_league_page(request):
         if reset and reset.reset_at > since:
             since = reset.reset_at
     rows = _leaderboard_rows(membership.organization, team, since) if membership and team and not team.league_hidden else []
-    context = _player_context(request)
+    context = player_context(request)
     context.update({
         'rows': rows, 'period': 'all' if period else 'weekly',
         'hidden': bool(team and team.league_hidden), 'team': team,

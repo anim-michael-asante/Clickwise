@@ -28,7 +28,8 @@ class AuthPageRouteTests(TestCase):
                 self.assertContains(response, '/static/auth/auth.css')
                 self.assertContains(response, '/static/auth/auth.js')
                 if route_name == 'password_reset':
-                    self.assertContains(response, 'class="submit-button" type="button"')
+                    self.assertContains(response, 'class="submit-button" type="submit"')
+                    self.assertContains(response, 'name="csrfmiddlewaretoken"')
                 else:
                     self.assertContains(response, 'method="post"')
                     self.assertContains(response, 'name="csrfmiddlewaretoken"')

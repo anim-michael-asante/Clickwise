@@ -74,40 +74,28 @@ for (const form of authForms) {
     });
   }
 
-  if (form.dataset.authForm === "password-reset") {
-    submitButton.addEventListener("click", () => {
-      const firstInvalidField = findFirstInvalidField(fields);
-      if (firstInvalidField) {
-        message.dataset.kind = "error";
-        message.textContent = "Please correct the highlighted fields.";
-        message.hidden = false;
-        firstInvalidField.focus();
-        return;
-      }
-
-      message.dataset.kind = "info";
-      message.textContent = "Password recovery is not connected yet. No email was sent.";
+  form.addEventListener("submit", (event) => {
+    const firstInvalidField = findFirstInvalidField(fields);
+    if (firstInvalidField) {
+      event.preventDefault();
+      message.dataset.kind = "error";
+      message.textContent = "Please correct the highlighted fields.";
       message.hidden = false;
-    });
-  } else {
-    form.addEventListener("submit", (event) => {
-      const firstInvalidField = findFirstInvalidField(fields);
-      if (firstInvalidField) {
-        event.preventDefault();
-        message.dataset.kind = "error";
-        message.textContent = "Please correct the highlighted fields.";
-        message.hidden = false;
-        firstInvalidField.focus();
-        return;
-      }
+      firstInvalidField.focus();
+      return;
+    }
 
-      message.hidden = true;
-      submitButton.disabled = true;
-      submitButton.textContent = form.dataset.authForm === "signup"
-        ? "Creating account..."
-        : "Signing in...";
-    });
-  }
+    message.hidden = true;
+    submitButton.disabled = true;
+    const formKind = form.dataset.authForm;
+    submitButton.textContent = formKind === "signup"
+      ? "Creating account..."
+      : formKind === "login"
+        ? "Signing in..."
+        : formKind === "password-reset-confirm"
+          ? "Updating password..."
+          : "Sending...";
+  });
 }
 
 for (const toggle of document.querySelectorAll("[data-password-toggle]")) {

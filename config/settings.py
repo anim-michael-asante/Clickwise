@@ -246,11 +246,7 @@ SECURE_CSP = {
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 if DEBUG:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-        },
-    }
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 else:
     email_host = os.environ.get('DJANGO_EMAIL_HOST')
     default_from_email = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL')
@@ -268,22 +264,17 @@ else:
         raise ImproperlyConfigured(
             'Set only one of DJANGO_EMAIL_USE_TLS and DJANGO_EMAIL_USE_SSL to true.'
         )
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': email_host,
-                'port': int(os.environ.get('DJANGO_EMAIL_PORT', '587')),
-                'username': os.environ.get('DJANGO_EMAIL_USER', ''),
-                'password': os.environ.get('DJANGO_EMAIL_PASSWORD', ''),
-                'use_tls': email_use_tls,
-                'use_ssl': email_use_ssl,
-                'timeout': 10,
-            },
-        },
-    }
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = email_host
+    EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '587'))
+    EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_PASSWORD', '')
+    EMAIL_USE_TLS = email_use_tls
+    EMAIL_USE_SSL = email_use_ssl
+    EMAIL_TIMEOUT = 10
 
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DJANGO_DEFAULT_FROM_EMAIL',
     'Clickwise <no-reply@localhost>' if DEBUG else '',
 )
+PASSWORD_RESET_TIMEOUT = 60 * 60

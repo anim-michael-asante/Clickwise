@@ -305,6 +305,11 @@ class TrainingRound(models.Model):
         choices=Status.choices,
         default=Status.IN_PROGRESS,
     )
+    scenarios = models.ManyToManyField(
+        'Scenario',
+        through='TrainingRoundScenario',
+        related_name='assigned_rounds',
+    )
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
@@ -314,6 +319,11 @@ class TrainingRound(models.Model):
             models.UniqueConstraint(
                 fields=('membership', 'round_number'),
                 name='round_member_number_unique',
+            ),
+            models.UniqueConstraint(
+                fields=('membership',),
+                condition=Q(status='in_progress'),
+                name='member_one_active_round_unique',
             ),
             models.CheckConstraint(
                 condition=Q(status='completed') | Q(completed_at__isnull=True),
@@ -334,6 +344,33 @@ class TrainingRound(models.Model):
 
     def __str__(self):
         return f'Round {self.round_number}'
+
+
+class TrainingRoundScenario(models.Model):
+    training_round = models.ForeignKey(
+        TrainingRound,
+        on_delete=models.CASCADE,
+        related_name='scenario_assignments',
+    )
+    scenario = models.ForeignKey(
+        Scenario,
+        on_delete=models.PROTECT,
+        related_name='round_assignments',
+    )
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ('position',)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('training_round', 'scenario'),
+                name='round_scenario_assignment_unique',
+            ),
+            models.UniqueConstraint(
+                fields=('training_round', 'position'),
+                name='round_scenario_position_unique',
+            ),
+        ]
 
 
 class ScenarioAttempt(models.Model):

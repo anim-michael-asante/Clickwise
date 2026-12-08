@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -251,6 +253,75 @@ class ParticipantPracticeFlowTests(TestCase):
         self.assertNotContains(response, 'href="https://example.test/review"')
         self.assertContains(response, 'data-real-url="https://example.test/review"')
 
+    def test_starting_again_reuses_the_existing_round_and_scenario_selection(self):
+        for index in range(3, 12):
+            Scenario.objects.create(
+                organization=self.organization,
+                category=self.category,
+                title=f'Practice email {index}',
+                sender_name='Practice sender',
+                kind=Scenario.Kind.PHISHING,
+                status=Scenario.Status.LIVE,
+            )
+
+        shuffle_calls = []
+
+        class OrderedRandom:
+            def shuffle(self, items):
+                shuffle_calls.append(True)
+                if len(shuffle_calls) > 1:
+                    items.reverse()
+
+        with patch('game.views.secrets.SystemRandom', OrderedRandom):
+            self._start_round()
+            first_state = dict(self.client.session['player_round'])
+            session = self.client.session
+            session.pop('player_round')
+            session.save()
+
+            response = self._start_round()
+            second_state = dict(self.client.session['player_round'])
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(shuffle_calls), 1)
+        self.assertEqual(
+            TrainingRound.objects.filter(membership=self.membership).count(),
+            1,
+        )
+        self.assertEqual(first_state['round_id'], second_state['round_id'])
+        self.assertEqual(first_state['scenario_ids'], second_state['scenario_ids'])
+        self.assertEqual(
+            TrainingRound.objects.get(pk=first_state['round_id']).scenarios.count(),
+            10,
+        )
+
+    def test_existing_session_selection_is_backfilled_after_upgrade(self):
+        training_round = TrainingRound.objects.create(
+            membership=self.membership,
+            round_number=1,
+        )
+        scenario_ids = [scenario.pk for scenario in self.scenarios]
+        session = self.client.session
+        session['player_round'] = {
+            'round_id': training_round.pk,
+            'scenario_ids': scenario_ids,
+            'index': 0,
+            'shown_at': timezone.now().isoformat(),
+        }
+        session.save()
+
+        response = self.client.post(reverse('game:player-start-round'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            TrainingRound.objects.filter(membership=self.membership).count(),
+            1,
+        )
+        self.assertEqual(
+            list(training_round.scenario_assignments.order_by('position').values_list('scenario_id', flat=True)),
+            scenario_ids,
+        )
+
     def test_answer_tampering_cannot_select_scenario_and_replay_cannot_score_twice(self):
         self._start_round()
         state = self.client.session['player_round']
@@ -283,6 +354,9 @@ class ParticipantPracticeFlowTests(TestCase):
         self._start_round()
         state = self.client.session['player_round']
         scenario = Scenario.objects.get(pk=state['scenario_ids'][0])
+        TrainingRound.objects.filter(pk=state['round_id']).update(
+            status=TrainingRound.Status.ABANDONED,
+        )
         training_round = TrainingRound.objects.create(membership=self.membership, round_number=99)
         ScenarioAttempt.objects.create(
             training_round=training_round, user=self.player, scenario=scenario,

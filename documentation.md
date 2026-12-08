@@ -25,8 +25,9 @@ values must never be accepted, logged, or stored.
 | Login protection | Django authentication and CSRF middleware; `django-axes` |
 | Dependencies | `requirements.txt` |
 
-No separate frontend framework, icon library, or transactional email service
-is configured.
+No separate frontend framework or transactional email service is configured.
+Password-reset email uses Django's local console backend in DEBUG and the
+configured SMTP backend outside DEBUG.
 
 ## Build Phase Log
 
@@ -38,12 +39,11 @@ is configured.
   product brief and initial design palette; functional sign-up, login, and
   logout routes; user/profile creation and session login; sign-up and login
   screens; interactive security-insight carousel, client-side validation,
-  password visibility, password-reset preview, responsive dashboard UI,
+  password visibility, expiring password-reset workflow, responsive dashboard UI,
   organization-scoped training data schema with database constraints and an
   initial Free plan record, and database-backed staff dashboard summaries.
 - **Not yet implemented:** Scenario authoring and persisted reporting. Campaign
-  management, participant simulations, learning
-  resources, and password-reset email delivery remain out of scope.
+  management and participant learning-progress storage remain out of scope.
 
 ## Database Schema
 
@@ -56,7 +56,9 @@ is configured.
   that category and stores its classification and lifecycle status.
 - `RedFlag` is a shared taxonomy. `ScenarioRedFlag` associates flags with
   scenarios; `AttemptRedFlag` stores whether each relevant flag was detected.
-- `TrainingRound` belongs to an organization membership. `ScenarioAttempt`
+- `TrainingRound` belongs to an organization membership and persists its ordered
+  scenario assignment through `TrainingRoundScenario`. A database constraint
+  permits at most one in-progress round per membership. `ScenarioAttempt`
   records each answer and response time. Scenario correctness is derived from
   the answer and scenario classification; average response times, attempt
   counts, scores, and dashboard totals must be calculated from these records,
@@ -77,7 +79,9 @@ is configured.
 - The root URL sends unauthenticated visitors to `/sign-up/` and shows the
   authenticated home page to signed-in users. `/sign-up/` creates an account,
   `/login/` authenticates users, and `/logout/` ends the session.
-  `/forgot-password/` shows the password-reset preview. Django also redirects
+  `/forgot-password/` sends reset instructions without revealing whether an
+  address is registered. Reset links expire after one hour and can only be used
+  once. Reset requests are rate limited by source IP. Django also redirects
   `/sign-up` to `/sign-up/`.
 - Templates load their CSS and JavaScript from the configured project-level
   `static/auth/` directory.
@@ -108,8 +112,8 @@ is configured.
   client and server, creates a user and profile, and signs the user in.
   Password visibility, inline errors, and an accessible password-strength
   description are supported.
-- The forgot-password page validates the email field and explains that no
-  recovery email is sent in this preview.
+- Password recovery uses Django's password-reset token views, CSRF protection,
+  generic confirmation response, and the configured email backend.
 - The staff-only dashboard is available at `/dashboard/`. Its summaries,
   scenario list, recent completed rounds, participation chart, and missed-flag
   chart are derived from the signed-in administrator's active organization
@@ -118,8 +122,7 @@ is configured.
   and real empty states.
 - Terms and Conditions, Cookies Policy, and Usage Policy links are placeholders
   that explain the policy pages will be added later.
-- Sign-up, login, and logout are connected to Django authentication.
-  Password recovery remains a UI preview and does not send an email.
+- Sign-up, login, logout, and password recovery use Django authentication.
 - Login POSTs require a valid CSRF token. Django Axes persists failed
   authentication attempts to the database and applies the configured IP-based
   lockout. Run migrations after installing dependencies. IP-based lockout can
@@ -242,12 +245,15 @@ navigation supported.
 | `/sign-up/` | Creates an account and signs the new user in |
 | `/login/` | Authenticates an account |
 | `/logout/` | Ends the current session |
-| `/forgot-password/` | Renders the password-reset preview; email delivery is not implemented |
+| `/forgot-password/` | Accepts a reset request and sends email for eligible accounts with a generic response |
+| `/forgot-password/sent/` | Generic confirmation that does not reveal whether an account exists |
+| `/reset/<uidb64>/<token>/` | Validates the expiring reset token and accepts a new password |
+| `/reset/complete/` | Confirms password change success |
 | `/dashboard/` | Requires an authenticated staff user; displays records scoped to an active admin organization membership |
 | `/dashboard/sections/<slug>/` | Staff-only shared Coming Soon page for unbuilt sections |
 
-Sign-up and login process credentials through Django authentication. Password
-recovery does not process a request or send email.
+Sign-up, login, and password recovery process credentials through Django
+authentication. Password reset links expire after one hour.
 
 ## API Routes
 
@@ -369,19 +375,21 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 - `/learn/` is the participant learning-path page. `/learn/path/<slug>/` and
   the Learn tab placeholders resolve to a shared Coming Soon page. The Learn
   views require authentication and redirect staff accounts to the dashboard.
-- The Learn catalog is presentation-only data in `learn/mock.py`. It contains
-  12 paths and derived progress states. No LearningPath, PathModule, or
+- The Learn catalog is presentation-only content in `learn/mock.py`. It contains
+  12 paths. No learner-specific progress is shown until it can be stored and
+  calculated from real activity. No LearningPath, PathModule, or
   PathProgress models, migrations, or APIs were added; these wait for UI
   approval.
-- Search, difficulty, and status filters combine in the browser. Their data is
+- Search and difficulty filters combine in the browser. Their data is
   emitted with Django's `json_script` filter; user-facing text remains
   autoescaped and the JavaScript uses `textContent`. The page has no inline
   executable scripts, style attributes, or event-handler attributes.
 - Card links, placeholder tabs, profile, settings, and footer links all resolve
   to pages. The participant Learn shell uses Clickwise colors and Lucide SVGs,
   with mobile navigation and responsive 1, 2, 3, and 4-column card layouts.
-- Learn-page path data and participant navigation points/streak are mock
-  values. Learn-page visual behavior was checked through Django rendering tests
+- Participant navigation points and streak are calculated from the signed-in
+  user's saved attempts. Learn-page path progress is hidden until persisted
+  tracking is implemented. Learn-page visual behavior is checked through Django rendering tests
   and CSS breakpoint review; browser screenshots at specific widths have not
   been captured.
 - The shared participant stylesheet applies an explicit dark surface and

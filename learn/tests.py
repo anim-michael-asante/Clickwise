@@ -2,6 +2,16 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from game.models import (
+    Organization,
+    OrganizationMembership,
+    Plan,
+    Scenario,
+    ScenarioAttempt,
+    ScenarioCategory,
+    TrainingRound,
+)
+
 from .mock import paths_for_page
 
 
@@ -28,11 +38,51 @@ class LearningPathPageTests(TestCase):
         self.assertNotContains(response, 'onerror=')
         self.assertContains(response, 'aria-current="page"')
 
-    def test_status_is_derived_from_progress_values(self):
+    def test_learning_paths_do_not_show_mock_progress(self):
         by_slug = {item['slug']: item for item in paths_for_page()}
-        self.assertEqual(by_slug['phishing-101']['status'], 'in-progress')
+        self.assertIsNone(by_slug['phishing-101']['progress'])
+        self.assertEqual(by_slug['phishing-101']['status'], 'not-started')
         self.assertEqual(by_slug['mobile-money-scams']['status'], 'not-started')
-        self.assertEqual(by_slug['reporting-suspicious-messages']['status'], 'completed')
+        self.assertEqual(by_slug['reporting-suspicious-messages']['status'], 'not-started')
+
+    def test_learning_header_shows_the_signed_in_users_real_points_and_streak(self):
+        user = get_user_model().objects.create_user(
+            username='learner_with_attempt', password='test-only-password',
+        )
+        organization = Organization.objects.create(
+            name='Learning stats workspace', plan=Plan.objects.get(code='free'),
+        )
+        membership = OrganizationMembership.objects.create(
+            organization=organization,
+            user=user,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        category = ScenarioCategory.objects.create(
+            organization=organization, name='Learning stats category',
+        )
+        scenario = Scenario.objects.create(
+            organization=organization,
+            category=category,
+            title='Learning stats scenario',
+            kind=Scenario.Kind.PHISHING,
+            status=Scenario.Status.LIVE,
+        )
+        training_round = TrainingRound.objects.create(
+            membership=membership, round_number=1,
+        )
+        ScenarioAttempt.objects.create(
+            user=user,
+            training_round=training_round,
+            scenario=scenario,
+            answer=Scenario.Kind.PHISHING,
+            response_time_ms=500,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('learn:paths'))
+
+        self.assertContains(response, 'aria-label="1 points"')
+        self.assertContains(response, 'aria-label="1 day streak"')
 
     def test_staff_users_are_redirected_to_admin_dashboard(self):
         staff = get_user_model().objects.create_user(

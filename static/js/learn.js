@@ -66,7 +66,6 @@
 
   const searchInput = document.querySelector('[data-path-search]');
   const difficultyFilter = document.querySelector('[data-difficulty-filter]');
-  const statusFilter = document.querySelector('[data-status-filter]');
   const countOutput = document.querySelector('[data-results-count]');
   const noResults = document.querySelector('[data-no-results]');
   const clearButton = document.querySelector('[data-clear-filters]');
@@ -102,32 +101,28 @@
   function applyFilters() {
     const query = (searchInput?.value || '').trim().toLocaleLowerCase();
     const difficulty = difficultyFilter?.value || 'all';
-    const status = statusFilter?.value || 'all';
     let visibleCount = 0;
 
     for (const card of cards) {
       const path = pathBySlug.get(card.dataset.pathSlug);
       const haystack = `${path?.title || ''} ${path?.description || ''} ${path?.category || ''}`.toLocaleLowerCase();
       const matches = (!query || haystack.includes(query))
-        && (difficulty === 'all' || path?.difficulty.toLowerCase() === difficulty)
-        && (status === 'all' || path?.status === status);
+        && (difficulty === 'all' || path?.difficulty.toLowerCase() === difficulty);
       card.hidden = !matches;
       if (matches) visibleCount += 1;
     }
 
     if (countOutput) countOutput.textContent = `Showing ${visibleCount} of ${cards.length} results`;
     if (noResults) noResults.hidden = visibleCount !== 0;
-    const hasFilters = Boolean(query) || difficulty !== 'all' || status !== 'all';
+    const hasFilters = Boolean(query) || difficulty !== 'all';
     if (clearButton) clearButton.disabled = !hasFilters;
   }
 
   searchInput?.addEventListener('input', applyFilters);
   difficultyFilter?.addEventListener('change', applyFilters);
-  statusFilter?.addEventListener('change', applyFilters);
   clearButton?.addEventListener('click', () => {
     if (searchInput) searchInput.value = '';
     if (difficultyFilter) difficultyFilter.value = 'all';
-    if (statusFilter) statusFilter.value = 'all';
     applyFilters();
     searchInput?.focus();
   });
