@@ -15,6 +15,7 @@
 <body class="participant-body" id="top" data-idle-timeout-seconds="900">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="participant-header">
+   <div class="participant-header-inner">
     <a class="participant-brand" href="{% url 'game:player-home' %}" aria-label="Clickwise home"><span>click</span><strong>wise</strong></a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="participant-navigation" data-nav-toggle>
       {% lucide 'menu' 'nav-toggle-icon' %}<span class="visually-hidden">Open navigation</span>
@@ -43,6 +44,7 @@
         </div>
       </details>
     </div>
+   </div>
   </header>
 
   {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<p class="toast-message" role="status">{{ message }}</p>{% endfor %}</div>{% endif %}
@@ -50,8 +52,10 @@
     {% block participant_content %}{% endblock %}
   </main>
   <footer class="participant-footer">
-    <span>© Clickwise</span>
-    <nav aria-label="Footer links"><a href="{% url 'learn:coming-soon' 'help' %}">Help</a><a href="{% url 'learn:coming-soon' 'privacy' %}">Privacy</a><a href="{% url 'learn:coming-soon' 'terms' %}">Terms</a></nav>
+    <div class="participant-footer-inner">
+      <div class="footer-brand"><a class="participant-brand" href="{% url 'game:player-home' %}" aria-label="Clickwise home"><span>click</span><strong>wise</strong></a><span>&copy; Clickwise</span></div>
+      <nav aria-label="Footer links"><a href="{% url 'learn:coming-soon' 'help' %}">Help</a><a href="{% url 'learn:coming-soon' 'privacy' %}">Privacy</a><a href="{% url 'learn:coming-soon' 'terms' %}">Terms</a></nav>
+    </div>
   </footer>
   {% block page_scripts %}<script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>

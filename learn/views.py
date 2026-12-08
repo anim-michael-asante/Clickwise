@@ -19,10 +19,14 @@ def _participant_page(view):
 @_participant_page
 def paths(request):
     items = paths_for_page()
+    in_progress = next((item for item in items if item['status'] == 'in-progress'), None)
+    has_progress = any(item['progress'] is not None for item in items)
     participant = player_context(request)
     return render(request, 'learn/paths.html', {
         'paths': items,
         'learning_path_count': len(items),
+        'continue_path': in_progress,
+        'has_progress': has_progress,
         'participant_points': participant['points'],
         'participant_streak': participant['streak'],
         'active_nav': 'learn',

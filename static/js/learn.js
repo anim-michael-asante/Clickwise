@@ -23,6 +23,20 @@
     if (event.target.closest('a')) closeNav();
   });
 
+  const learnTabs = document.querySelector('[data-learn-tabs]');
+  learnTabs?.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const tabs = [...learnTabs.querySelectorAll('[role="tab"]')];
+    const current = tabs.indexOf(document.activeElement);
+    if (current < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? tabs.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs.forEach((tab, index) => { tab.tabIndex = index === next ? 0 : -1; });
+    tabs[next].focus();
+  });
+
   notificationTrigger?.addEventListener('click', () => {
     const open = notificationTrigger.getAttribute('aria-expanded') !== 'true';
     notificationTrigger.setAttribute('aria-expanded', String(open));
@@ -66,9 +80,10 @@
 
   const searchInput = document.querySelector('[data-path-search]');
   const difficultyFilter = document.querySelector('[data-difficulty-filter]');
+  const statusFilter = document.querySelector('[data-status-filter]');
   const countOutput = document.querySelector('[data-results-count]');
   const noResults = document.querySelector('[data-no-results]');
-  const clearButton = document.querySelector('[data-clear-filters]');
+  const clearButtons = [...document.querySelectorAll('[data-clear-filters], [data-clear-filters-empty]')];
   const errorNotice = document.querySelector('[data-learn-error]');
   const retryButton = document.querySelector('[data-retry]');
   const cards = [...grid.querySelectorAll('[data-path-card]')];
@@ -101,33 +116,52 @@
   function applyFilters() {
     const query = (searchInput?.value || '').trim().toLocaleLowerCase();
     const difficulty = difficultyFilter?.value || 'all';
+    const status = statusFilter?.value || 'all';
     let visibleCount = 0;
 
     for (const card of cards) {
       const path = pathBySlug.get(card.dataset.pathSlug);
       const haystack = `${path?.title || ''} ${path?.description || ''} ${path?.category || ''}`.toLocaleLowerCase();
       const matches = (!query || haystack.includes(query))
-        && (difficulty === 'all' || path?.difficulty.toLowerCase() === difficulty);
+        && (difficulty === 'all' || path?.difficulty.toLowerCase() === difficulty)
+        && (status === 'all' || path?.status === status);
       card.hidden = !matches;
       if (matches) visibleCount += 1;
     }
 
-    if (countOutput) countOutput.textContent = `Showing ${visibleCount} of ${cards.length} results`;
+    if (countOutput) countOutput.textContent = `Showing ${visibleCount} of ${cards.length} paths`;
     if (noResults) noResults.hidden = visibleCount !== 0;
-    const hasFilters = Boolean(query) || difficulty !== 'all';
-    if (clearButton) clearButton.disabled = !hasFilters;
+    const hasFilters = Boolean(query) || difficulty !== 'all' || status !== 'all';
+    document.querySelector('.path-controls')?.classList.toggle('has-active-filters', hasFilters);
+    clearButtons.forEach((button) => {
+      button.hidden = button.hasAttribute('data-clear-filters') && !hasFilters;
+      button.disabled = !hasFilters;
+    });
   }
 
   searchInput?.addEventListener('input', applyFilters);
   difficultyFilter?.addEventListener('change', applyFilters);
-  clearButton?.addEventListener('click', () => {
+  statusFilter?.addEventListener('change', applyFilters);
+  function clearFilters() {
     if (searchInput) searchInput.value = '';
     if (difficultyFilter) difficultyFilter.value = 'all';
+    if (statusFilter) statusFilter.value = 'all';
     applyFilters();
     searchInput?.focus();
-  });
+  }
+  clearButtons.forEach((button) => button.addEventListener('click', clearFilters));
   retryButton?.addEventListener('click', () => window.location.reload());
-  document.querySelector('[data-back-to-top]')?.addEventListener('click', () => {
+  const backToTop = document.querySelector('[data-back-to-top]');
+  const footer = document.querySelector('.participant-footer');
+  const updateBackToTop = () => {
+    if (!backToTop) return;
+    const footerVisible = footer && footer.getBoundingClientRect().top < window.innerHeight;
+    backToTop.hidden = window.scrollY <= 400 || Boolean(footerVisible);
+  };
+  window.addEventListener('scroll', updateBackToTop, { passive: true });
+  window.addEventListener('resize', updateBackToTop);
+  updateBackToTop();
+  backToTop?.addEventListener('click', () => {
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     window.scrollTo({ top: 0, behavior });
   });

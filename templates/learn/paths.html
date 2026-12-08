@@ -4,13 +4,18 @@
 {% block participant_content %}
 <section class="learn-hero" aria-labelledby="learn-title">
   <div class="hero-copy">
-    <span class="sample-badge">Sample data</span>
-    <p class="section-kicker">CLICKWISE LEARNING</p>
+    <div class="hero-eyebrow"><p class="section-kicker">CLICKWISE LEARNING</p><span class="sample-badge">Sample data</span></div>
     <h1 id="learn-title">Learn to Spot Phishing</h1>
     <p class="hero-description">Build everyday skills to pause, check a message, and choose a safer next step.</p>
-    <div class="hero-stats" aria-label="Learning library summary">
-      <div><strong>{{ learning_path_count }}</strong><span>Learning paths</span></div>
-      <div><strong>40+</strong><span>Practice emails</span></div>
+    <div class="hero-summary">
+      <div class="hero-stats" aria-label="Learning library summary">
+        <div><strong>{{ learning_path_count }}</strong><span>Learning paths</span></div>
+        <div><strong>40+</strong><span>Practice emails</span></div>
+      </div>
+      <div class="hero-actions">
+        <a class="primary-link" href="{% url 'game:player-play-page' %}">{% lucide 'play' %}<span>Play a round</span></a>
+        {% if continue_path %}<a class="continue-link" href="{% url 'learn:path-detail' continue_path.slug %}">{% lucide 'rotate-cw' %}<span>Continue learning</span></a>{% endif %}
+      </div>
     </div>
   </div>
   <div class="hero-art" aria-hidden="true">
@@ -30,38 +35,47 @@
   </div>
 </section>
 
-<nav class="learn-tabs" aria-label="Learning categories">
-  <a href="{% url 'learn:paths' %}" aria-current="page">{% lucide 'map' %}<span>Paths</span></a>
-  <a href="{% url 'learn:coming-soon' 'modules' %}">{% lucide 'layers-3' %}<span>Modules</span></a>
-  <a href="{% url 'learn:coming-soon' 'quizzes' %}">{% lucide 'circle-help' %}<span>Quizzes</span></a>
-  <a href="{% url 'learn:coming-soon' 'red-flag-glossary' %}">{% lucide 'flag-triangle-right' %}<span>Red-flag glossary</span></a>
-  <a href="{% url 'learn:coming-soon' 'ghana-scams' %}">{% lucide 'map-pin' %}<span>Ghana scams</span></a>
+<nav class="learn-tabs" aria-label="Learning categories" role="tablist" data-learn-tabs>
+  <a href="{% url 'learn:paths' %}" aria-current="page" aria-selected="true" role="tab" tabindex="0">{% lucide 'map' %}<span>Paths</span></a>
+  <a href="{% url 'learn:coming-soon' 'modules' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'layers-3' %}<span>Modules</span><span class="soon-badge">Soon</span></a>
+  <a href="{% url 'learn:coming-soon' 'quizzes' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'circle-help' %}<span>Quizzes</span><span class="soon-badge">Soon</span></a>
+  <a href="{% url 'learn:coming-soon' 'red-flag-glossary' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'flag-triangle-right' %}<span>Red-flag glossary</span><span class="soon-badge">Soon</span></a>
+  <a href="{% url 'learn:coming-soon' 'ghana-scams' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'map-pin' %}<span>Ghana scams</span><span class="soon-badge">Soon</span></a>
 </nav>
 
 <section class="paths-section" aria-labelledby="paths-heading">
   <div class="section-heading">
     <div><p class="section-kicker">START WITH THE BASICS</p><h2 id="paths-heading">Learning Paths</h2><p>Choose a path and build practical skills at your own pace.</p></div>
-    <span class="path-total">{{ learning_path_count }} paths</span>
   </div>
 
-  <div class="path-controls">
+  <div class="path-controls" aria-label="Search and filter learning paths">
     <label class="path-search"><span class="visually-hidden">Search learning paths</span>{% lucide 'search' %}<input id="path-search" type="search" name="q" placeholder="Search learning paths" autocomplete="off" data-path-search></label>
     <label class="filter-select"><span class="visually-hidden">Filter by difficulty</span><select id="difficulty-filter" data-difficulty-filter><option value="all">Difficulty: All</option><option value="easy">Easy</option><option value="intermediate">Intermediate</option><option value="hard">Hard</option></select>{% lucide 'chevron-down' %}</label>
+    <label class="filter-select"><span class="visually-hidden">Filter by status</span><select id="status-filter" data-status-filter><option value="all">Status: All</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select>{% lucide 'chevron-down' %}</label>
+    <p class="results-count" data-results-count aria-live="polite">Showing {{ learning_path_count }} of {{ learning_path_count }} paths</p>
+    <button class="clear-filters" type="button" data-clear-filters hidden>Clear filters</button>
   </div>
+  <div class="difficulty-legend" aria-label="Difficulty colors">
+    <span><i class="difficulty-dot difficulty-dot--easy" aria-hidden="true"></i>Easy</span>
+    <span><i class="difficulty-dot difficulty-dot--intermediate" aria-hidden="true"></i>Intermediate</span>
+    <span><i class="difficulty-dot difficulty-dot--hard" aria-hidden="true"></i>Hard</span>
+  </div>
+  {% if continue_path %}<aside class="continue-strip">{% lucide 'play-circle' %}<span>Continue where you left off: {{ continue_path.title }}</span><a href="{% url 'learn:path-detail' continue_path.slug %}">Continue</a></aside>{% endif %}
   <p class="learn-error" role="alert" hidden data-learn-error>Learning paths could not be prepared. <button type="button" data-retry>Try again</button></p>
   <div class="path-grid" data-path-grid aria-label="Learning paths">
     {% for path in paths %}
-    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.difficulty|lower }}" data-status="{{ path.status }}">
-      <div class="path-art path-art--{{ path.colour }}">
+    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.difficulty }}, {{ path.lessons }} lessons, {{ path.minutes }} minutes{% if path.progress is not None %}, {{ path.progress }} percent complete{% endif %}" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.difficulty|lower }}" data-status="{{ path.status }}">
+      <div class="path-art path-art--{{ path.difficulty|lower }}">
         <span class="path-category">{{ path.category }}</span>
-        {% if path.progress is not None %}<span class="progress-ring" role="img" aria-label="{{ path.progress }} percent complete"><svg viewBox="0 0 42 42" aria-hidden="true"><circle class="ring-track" cx="21" cy="21" r="17" pathLength="100"/><circle class="ring-progress" cx="21" cy="21" r="17" pathLength="100" data-progress-ring data-progress="{{ path.progress }}"/></svg><span data-progress-text>{{ path.progress }}%</span></span>{% endif %}
         {% lucide path.icon 'path-icon' %}
-        {% if path.is_new %}<span class="new-ribbon">New</span>{% endif %}
+        {% if path.is_new %}<span class="new-badge">New</span>{% endif %}
       </div>
       <div class="path-card-content">
-        <span class="difficulty difficulty--{{ path.difficulty|lower }}">{{ path.difficulty }}</span>
+        <div class="path-card-heading"><span class="difficulty difficulty--{{ path.difficulty|lower }}">{{ path.difficulty }}</span>{% if path.slug == 'phishing-101' and not has_progress %}<span class="start-here">Start here</span>{% endif %}</div>
         <h3 title="{{ path.title }}">{{ path.title }}</h3>
         <p>{{ path.description }}</p>
+        {% if path.progress is not None %}<div class="path-progress-wrap"><span>Progress</span><span>{{ path.progress }}%</span><progress class="path-progress" max="100" value="{{ path.progress }}" aria-label="{{ path.progress }} percent complete">{{ path.progress }}%</progress></div>{% endif %}
+        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} lessons</span><span>{% lucide 'clock-3' %}{{ path.minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
       </div>
     </a>
     {% endfor %}
@@ -69,9 +83,9 @@
   <div class="path-skeleton-grid" data-loading-skeleton hidden aria-hidden="true">
     {% for _ in '1234' %}<div class="skeleton-card"><div class="skeleton-block skeleton-art"></div><div class="skeleton-block skeleton-copy short"></div><div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy"></div></div>{% endfor %}
   </div>
-  <div class="no-results" hidden data-no-results>{% lucide 'search' 'no-results-icon' %}<h3>No paths match your search</h3><p>Try another word or clear the filters.</p><button class="secondary-button" type="button" data-clear-filters>Clear filters</button></div>
-  <div class="paths-footer-row"><p data-results-count aria-live="polite">Showing {{ learning_path_count }} of {{ learning_path_count }} results</p><button class="back-to-top" type="button" aria-label="Back to top" data-back-to-top>{% lucide 'arrow-up' %}</button></div>
+  <div class="no-results" hidden data-no-results>{% lucide 'search' 'no-results-icon' %}<h3>No paths match your search</h3><p>Try another word or clear the filters.</p><button class="secondary-button" type="button" data-clear-filters-empty>Clear filters</button></div>
 </section>
+<button class="back-to-top" type="button" aria-label="Back to top" data-back-to-top hidden>{% lucide 'arrow-up' %}</button>
 
 {{ paths|json_script:"learning-path-data" }}
 {% endblock %}
