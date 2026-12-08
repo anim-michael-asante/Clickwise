@@ -1,0 +1,6 @@
+<section class="player-card feedback-card" data-screen-view="feedback"><p class="player-eyebrow">FEEDBACK · EMAIL {{ index }} OF {{ total }}</p>
+  <div class="feedback-result"><strong>{% if correct %}Nice spotting! That's right.{% else %}Good try. Here's what to notice.{% endif %}</strong><p>{% if correct %}You earned a point for this email.{% else %}The answer was {% if attempt.scenario.kind == 'phishing' %}Phishing{% else %}Legit{% endif %}.{% endif %}</p></div>
+  <div class="feedback-section"><p class="player-eyebrow">RED FLAGS AND CLUES</p><ul class="flag-list">{% for item in flags %}<li><strong>{{ item.red_flag.label }}</strong><p>{{ item.red_flag.description }}</p></li>{% empty %}<li>No special clues were added for this message.</li>{% endfor %}</ul></div>
+  <div class="learn-note"><strong>Why it matters</strong><p>{{ attempt.scenario.explanation }}</p></div>
+  <form method="post" action="{% url 'game:player-next' %}" hx-post="{% url 'game:player-next' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}<button class="button-primary button-next" type="submit">{% if index == total %}See round summary{% else %}Next email{% endif %} →</button></form>
+</section>

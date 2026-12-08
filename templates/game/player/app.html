@@ -1,0 +1,13 @@
+{% extends 'learn/base_participant.html' %}
+{% load static %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'client/player.css' %}">{% endblock %}
+{% block page_scripts %}
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'client/player.js' %}" defer></script>
+  <script src="{% static 'js/learn.js' %}" defer></script>
+{% endblock %}
+{% block participant_content %}
+  <div id="player-screen" aria-live="polite">
+    {% include initial_template|default:'game/player/partials/home.html' %}
+  </div>
+{% endblock %}

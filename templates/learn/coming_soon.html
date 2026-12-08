@@ -1,0 +1,11 @@
+{% extends 'learn/base_participant.html' %}
+{% load lucide %}
+{% block participant_content %}
+<section class="coming-soon-card" aria-labelledby="coming-soon-title">
+  <span class="coming-soon-icon">{% lucide 'book-open' %}</span>
+  <p class="section-kicker">CLICKWISE LEARNING</p>
+  <h1 id="coming-soon-title">{{ section_title|default:'This section' }} is coming soon</h1>
+  {% if section_description %}<p>{{ section_description }}</p>{% else %}<p>We’re preparing this part of your learning space. Your paths are ready to explore.</p>{% endif %}
+  <a class="primary-link" href="{% url 'learn:paths' %}">{% lucide 'arrow-left' %}<span>Back to learning paths</span></a>
+</section>
+{% endblock %}

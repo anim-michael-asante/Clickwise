@@ -1,0 +1,85 @@
+[
+  {
+    "title": "Urgent account access request",
+    "category": "Account safety",
+    "kind": "phishing",
+    "sender_name": "BrightBank Account Team",
+    "sender_address": "security@brightbank-alerts.example",
+    "subject": "Action needed today to keep your account active",
+    "body": "Hello Ama,\n\nWe noticed a sign-in that needs your attention. Review your account activity today to avoid a temporary account pause.",
+    "link_text": "Review account activity",
+    "link_url": "https://brightbank-check.example/review",
+    "explanation": "The message creates pressure and the sender's domain does not match the service. Open the official banking app or type its known address yourself instead of following an email link.",
+    "red_flags": [
+      ["unexpected-urgency", "Unexpected urgency", "Pressure makes it harder to check a request."],
+      ["mismatched-sender", "Sender address mismatch", "The sender's full domain does not match the service."],
+      ["untrusted-link", "Unfamiliar link destination", "The destination is not the service's known website."]
+    ]
+  },
+  {
+    "title": "Team roster update",
+    "category": "Work messages",
+    "kind": "legitimate",
+    "sender_name": "People Operations",
+    "sender_address": "people@northwind-work.example",
+    "subject": "Your team roster is ready to review",
+    "body": "Hello Ama,\n\nThe updated team roster is available in the company workspace. You can review it whenever you have a moment.",
+    "link_text": "Open the team roster",
+    "link_url": "https://workspace.northwind-work.example/team-roster",
+    "explanation": "The request is expected, the sender uses the organization's stated domain, and the message does not pressure you to act. Still check the destination before opening links.",
+    "red_flags": [
+      ["sender-domain-match", "Sender domain matches", "The address uses the expected organization domain."],
+      ["no-pressure", "No unusual pressure", "The message gives time to review the request."]
+    ]
+  },
+  {
+    "title": "Delivery fee notice",
+    "category": "Delivery messages",
+    "kind": "phishing",
+    "sender_name": "QuickDrop Delivery",
+    "sender_address": "parcel@quickdrop-fees.example",
+    "subject": "Small fee required before delivery",
+    "body": "Hello Ama,\n\nYour parcel is waiting. Pay a small re-delivery fee now so the driver can bring it today.",
+    "link_text": "Pay delivery fee",
+    "link_url": "https://quickdrop-payments.example/fee",
+    "explanation": "Unexpected delivery fees are a common way to collect payment details. Check tracking through the delivery company's official app or a known website.",
+    "red_flags": [
+      ["unexpected-payment", "Unexpected payment request", "The message asks for money you were not expecting to pay."],
+      ["time-pressure", "Time pressure", "It pushes you to pay immediately to avoid a delay."],
+      ["untrusted-link", "Unfamiliar link destination", "The payment link is not on a known delivery domain."]
+    ]
+  },
+  {
+    "title": "Monthly payslip available",
+    "category": "Work messages",
+    "kind": "legitimate",
+    "sender_name": "Payroll Desk",
+    "sender_address": "payroll@northwind-work.example",
+    "subject": "Your monthly payslip is available",
+    "body": "Hello Ama,\n\nYour payslip for this month is ready in the employee portal. You can sign in through the usual company workspace when convenient.",
+    "link_text": "Open employee portal",
+    "link_url": "https://workspace.northwind-work.example/payroll",
+    "explanation": "The sender and link use the expected workspace domain, and the message does not ask you to share a password or verification code by email.",
+    "red_flags": [
+      ["sender-domain-match", "Sender domain matches", "The sender uses the expected organization domain."],
+      ["known-portal", "Known portal destination", "The link points to the organization's usual workspace."]
+    ]
+  },
+  {
+    "title": "Verify your sign-in code",
+    "category": "Account safety",
+    "kind": "phishing",
+    "sender_name": "Secure Access Desk",
+    "sender_address": "help@secure-access-confirm.example",
+    "subject": "Reply with your one-time code to stop a sign-in",
+    "body": "Hello Ama,\n\nWe can stop an unfamiliar sign-in for you. Reply to this email with the one-time code you just received so our team can secure your account.",
+    "link_text": "Confirm sign-in",
+    "link_url": "https://secure-access-confirm.example/verify",
+    "explanation": "Never share a one-time sign-in code with someone who contacts you. Real support teams should not ask you to send authentication codes by email.",
+    "red_flags": [
+      ["verification-code-request", "Request for a sign-in code", "One-time codes should only be entered into the service that issued them."],
+      ["mismatched-sender", "Unverified support address", "The sender is not a known support domain."],
+      ["untrusted-link", "Unfamiliar link destination", "The link does not use a previously verified service address."]
+    ]
+  }
+]

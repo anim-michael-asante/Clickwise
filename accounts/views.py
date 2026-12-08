@@ -111,4 +111,5 @@ def home(request):
         return redirect('signup')
     if request.user.is_staff:
         return redirect('game:dashboard')
-    return render(request, 'auth/home.html')
+    from game.views import player_home
+    return player_home(request)

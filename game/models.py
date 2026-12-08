@@ -207,6 +207,13 @@ class Scenario(models.Model):
         related_name='created_scenarios',
     )
     title = models.CharField(max_length=200)
+    sender_name = models.CharField(max_length=180, blank=True, default='')
+    sender_address = models.EmailField(max_length=254, blank=True, default='')
+    subject = models.CharField(max_length=200, blank=True, default='')
+    body = models.TextField(blank=True, default='')
+    link_text = models.CharField(max_length=180, blank=True, default='')
+    link_url = models.URLField(max_length=500, blank=True, default='')
+    explanation = models.TextField(blank=True, default='')
     kind = models.CharField(max_length=16, choices=Kind.choices)
     status = models.CharField(
         max_length=12,
@@ -339,6 +346,11 @@ class ScenarioAttempt(models.Model):
         on_delete=models.CASCADE,
         related_name='attempts',
     )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='scenario_attempts',
+    )
     scenario = models.ForeignKey(
         Scenario,
         on_delete=models.PROTECT,
@@ -347,6 +359,7 @@ class ScenarioAttempt(models.Model):
     answer = models.CharField(max_length=16, choices=Answer.choices)
     response_time_ms = models.PositiveIntegerField()
     submitted_at = models.DateTimeField(auto_now_add=True)
+    is_legacy_duplicate = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ('submitted_at',)
@@ -354,6 +367,11 @@ class ScenarioAttempt(models.Model):
             models.UniqueConstraint(
                 fields=('training_round', 'scenario'),
                 name='round_scenario_attempt_unique',
+            ),
+            models.UniqueConstraint(
+                fields=('user', 'scenario'),
+                condition=Q(is_legacy_duplicate=False),
+                name='user_scenario_attempt_unique',
             ),
         ]
         indexes = [
@@ -364,6 +382,14 @@ class ScenarioAttempt(models.Model):
         ]
 
     def clean(self):
+        if (
+            self.user_id
+            and self.training_round_id
+            and self.user_id != self.training_round.membership.user_id
+        ):
+            raise ValidationError({
+                'user': 'The attempt user must own the training round.',
+            })
         if (
             self.training_round_id
             and self.scenario_id

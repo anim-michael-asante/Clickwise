@@ -347,14 +347,44 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 ## Known Limitations
 
-- The repository currently contains a Django scaffold, not the described
-  campaign platform.
-- Role-based access, campaign lifecycle, password-reset email delivery,
-  analytics, and report export are not implemented.
-- The dashboard reads persistent training data but does not yet include
-  scenario/participant management forms or a workspace selector. No sample
-  organizations or training records are seeded; an administrator must be
-  assigned an active admin membership before organization data appears.
-- Font, icon, and component-library choices remain open.
+- Campaign lifecycle, password-reset email delivery, and report export are not
+  implemented. The current Learn catalog is mock content and has no persisted
+  path or lesson progress.
+- The admin dashboard supports workspace, participant, and team management but
+  does not yet include workspace switching or scenario-authoring screens. No
+  sample organizations or training records are seeded; an administrator must
+  be assigned an active admin membership before organization data appears.
+- The participant Learn page uses Sora and DM Sans from Google Fonts, the
+  existing Lucide SVG template tag, and plain Django templates, CSS, and
+  JavaScript.
 - Production privacy, retention, authorization, and deployment controls must be
   designed and reviewed before launch.
+
+## Participant Shells and Learn Paths
+
+- Staff users continue to use the existing sidebar dashboard. Signed-in
+  non-staff users use a shared participant top bar with Home, Learn, Play, and
+  League navigation, points and streak indicators, notifications, an account
+  menu, and POST-based CSRF-protected logout.
+- `/learn/` is the participant learning-path page. `/learn/path/<slug>/` and
+  the Learn tab placeholders resolve to a shared Coming Soon page. The Learn
+  views require authentication and redirect staff accounts to the dashboard.
+- The Learn catalog is presentation-only data in `learn/mock.py`. It contains
+  12 paths and derived progress states. No LearningPath, PathModule, or
+  PathProgress models, migrations, or APIs were added; these wait for UI
+  approval.
+- Search, difficulty, and status filters combine in the browser. Their data is
+  emitted with Django's `json_script` filter; user-facing text remains
+  autoescaped and the JavaScript uses `textContent`. The page has no inline
+  executable scripts, style attributes, or event-handler attributes.
+- Card links, placeholder tabs, profile, settings, and footer links all resolve
+  to pages. The participant Learn shell uses Clickwise colors and Lucide SVGs,
+  with mobile navigation and responsive 1, 2, 3, and 4-column card layouts.
+- Learn-page path data and participant navigation points/streak are mock
+  values. Learn-page visual behavior was checked through Django rendering tests
+  and CSS breakpoint review; browser screenshots at specific widths have not
+  been captured.
+- The shared participant stylesheet applies an explicit dark surface and
+  readable text colors to practice screens, styles the team-code form, and
+  honors `hidden` for the Learn no-results panel so it appears only when the
+  combined filters return no paths.

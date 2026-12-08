@@ -5,6 +5,16 @@ from . import views
 app_name = 'game'
 
 urlpatterns = [
+    path('practice/', views.player_home, name='player-home'),
+    path('practice/play/', views.player_play_page, name='player-play-page'),
+    path('practice/league/board/', views.player_league_page, name='player-league-page'),
+    path('practice/round/start/', views.start_round, name='player-start-round'),
+    path('practice/round/current/', views.current_play, name='player-current'),
+    path('practice/round/answer/', views.submit_answer, name='player-answer'),
+    path('practice/round/next/', views.next_player_screen, name='player-next'),
+    path('practice/league/', views.player_league, name='player-league'),
+    path('practice/summary/', views.player_summary, name='player-summary'),
+    path('practice/team/join/', views.join_team, name='player-team-join'),
     path('', views.dashboard, name='dashboard'),
     path('workspace/create/', views.create_workspace, name='workspace-create'),
     path('users/create/', views.create_participant, name='user-create'),

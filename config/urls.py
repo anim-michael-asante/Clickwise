@@ -27,5 +27,6 @@ urlpatterns = [
     path('logout/', ClickwiseLogoutView.as_view(next_page='login'), name='logout'),
     path('forgot-password/', TemplateView.as_view(template_name='auth/password_reset.html'), name='password_reset'),
     path('dashboard/', include('game.urls')),
+    path('learn/', include('learn.urls')),
     path('admin/', admin.site.urls),
 ]

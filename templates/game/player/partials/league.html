@@ -1,0 +1,4 @@
+<section class="player-card league-card" data-screen-view="league"><p class="player-eyebrow">YOUR TEAM</p><h2>League table{% if team %} · {{ team.name }}{% endif %}</h2>
+  <div class="league-switch"><button hx-get="{% url 'game:player-league' %}?period=weekly" hx-target="#player-screen" hx-swap="innerHTML">Weekly</button><button hx-get="{% url 'game:player-league' %}?period=all" hx-target="#player-screen" hx-swap="innerHTML">All time</button></div>
+  {% if hidden %}<p>Your team league is currently hidden.</p>{% elif not team %}<p>Join a team to see its league table.</p>{% elif rows %}<table><thead><tr><th>Rank</th><th>Display name</th><th>Points</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.rank }}</td><td>{{ row.display_name }}</td><td>{{ row.points }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>No points on this board yet. Play a round to get started.</p>{% endif %}
+</section>

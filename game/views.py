@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, F, Q
+from django.db.models import Avg, Count, F, Max, Q
 from django.db.models.functions import Coalesce, TruncDate
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,6 +40,310 @@ from .models import (
 )
 
 User = get_user_model()
+
+
+def _participant_membership(user):
+    return (OrganizationMembership.objects.filter(
+        user=user, is_active=True, role=OrganizationMembership.Role.PARTICIPANT,
+    ).select_related('organization').order_by('joined_at').first())
+
+
+def _player_context(request):
+    membership = _participant_membership(request.user)
+    if membership is None:
+        return {'membership': None, 'team': None, 'points': 0, 'streak': 0, 'rank': None}
+    attempts = ScenarioAttempt.objects.filter(user=request.user)
+    points = attempts.filter(answer=F('scenario__kind')).values('scenario_id').distinct().count()
+    team = Team.objects.filter(memberships__membership=membership).first()
+    rows = _leaderboard_rows(membership.organization, team)
+    rank = next((row['rank'] for row in rows if row['user_id'] == request.user.pk), None)
+    active_days = set(attempts.annotate(day=TruncDate('submitted_at')).values_list('day', flat=True).distinct())
+    streak = 0
+    cursor = timezone.localdate()
+    while cursor in active_days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return {'membership': membership, 'team': team, 'points': points, 'streak': streak, 'rank': rank}
+
+
+@login_required
+def player_home(request):
+    if request.user.is_staff:
+        return redirect('game:dashboard')
+    context = _player_context(request)
+    context.update({
+        'active_nav': 'home',
+        'initial_template': 'game/player/partials/home.html',
+        'page_title': 'Practice | Clickwise',
+        'participant_points': context['points'],
+        'participant_streak': context['streak'],
+    })
+    return render(request, 'game/player/app.html', context)
+
+
+@login_required
+def player_play_page(request):
+    if request.user.is_staff:
+        return redirect('game:dashboard')
+    context = _player_context(request)
+    membership = context['membership']
+    context.update({
+        'active_nav': 'play',
+        'page_title': 'Play | Clickwise',
+        'participant_points': context['points'],
+        'participant_streak': context['streak'],
+    })
+    training_round, scenario, state = _active_round(request, membership) if membership else (None, None, {})
+    if not training_round or not scenario:
+        context.update({
+            'initial_template': 'game/player/partials/empty.html',
+            'message': 'Start a round from Home when you are ready to play.',
+        })
+    else:
+        attempt = ScenarioAttempt.objects.filter(user=request.user, scenario=scenario).first()
+        if attempt:
+            context.update({
+                'initial_template': 'game/player/partials/feedback.html',
+                'attempt': attempt,
+                'correct': attempt.was_correct,
+                'flags': list(scenario.red_flag_links.select_related('red_flag').all()),
+                'index': state['index'] + 1,
+                'total': len(state['scenario_ids']),
+            })
+        else:
+            context.update({
+                'initial_template': 'game/player/partials/play.html',
+                'scenario': scenario,
+                'index': state['index'] + 1,
+                'total': len(state['scenario_ids']),
+            })
+    return render(request, 'game/player/app.html', context)
+
+
+@login_required
+@require_POST
+def start_round(request):
+    membership = _participant_membership(request.user)
+    if membership is None:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Ask your workspace admin to add you to a team before playing.'})
+    available = list(Scenario.objects.filter(
+        organization=membership.organization, status=Scenario.Status.LIVE,
+    ).exclude(attempts__user=request.user).order_by().distinct())
+    if not available:
+        message = "You've cleared the library! Check back when your workspace adds more emails." if Scenario.objects.filter(organization=membership.organization, status=Scenario.Status.LIVE).exists() else 'No practice emails are available yet.'
+        return render(request, 'game/player/partials/empty.html', {'message': message})
+    secrets.SystemRandom().shuffle(available)
+    selected = available[:10]
+    round_number = (TrainingRound.objects.filter(membership=membership).aggregate(value=Coalesce(Max('round_number'), 0))['value'] or 0) + 1
+    training_round = TrainingRound.objects.create(membership=membership, round_number=round_number)
+    request.session['player_round'] = {
+        'round_id': training_round.pk,
+        'scenario_ids': [s.pk for s in selected],
+        'index': 0,
+        'shown_at': timezone.now().isoformat(),
+    }
+    return _render_current_play(request, membership, selected[0])
+
+
+def _active_round(request, membership):
+    state = request.session.get('player_round') or {}
+    training_round = TrainingRound.objects.filter(
+        pk=state.get('round_id'), membership=membership,
+        status=TrainingRound.Status.IN_PROGRESS,
+    ).first()
+    ids = state.get('scenario_ids') or []
+    index = state.get('index', -1)
+    if not training_round or not isinstance(index, int) or index < 0 or index >= len(ids):
+        return None, None, state
+    scenario = Scenario.objects.filter(
+        pk=ids[index], organization=membership.organization,
+        status=Scenario.Status.LIVE,
+    ).first()
+    return training_round, scenario, state
+
+
+def _render_current_play(request, membership, scenario):
+    state = request.session['player_round']
+    return render(request, 'game/player/partials/play.html', {
+        'scenario': scenario,
+        'index': state['index'] + 1,
+        'total': len(state['scenario_ids']),
+    })
+
+
+@login_required
+def current_play(request):
+    membership = _participant_membership(request.user)
+    if not membership:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Join a workspace team to start playing.'})
+    training_round, scenario, state = _active_round(request, membership)
+    if not training_round or not scenario:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Start a new round from Home.'})
+    existing = ScenarioAttempt.objects.filter(user=request.user, scenario=scenario).first()
+    if existing:
+        return _render_feedback(request, existing, state)
+    return _render_current_play(request, membership, scenario)
+
+
+def _render_feedback(request, attempt, state):
+    flags = list(attempt.scenario.red_flag_links.select_related('red_flag').all())
+    return render(request, 'game/player/partials/feedback.html', {
+        'attempt': attempt,
+        'correct': attempt.was_correct,
+        'flags': flags,
+        'index': state.get('index', 0) + 1,
+        'total': len(state.get('scenario_ids', [])),
+    })
+
+
+@login_required
+@require_POST
+def submit_answer(request):
+    membership = _participant_membership(request.user)
+    answer = request.POST.get('answer')
+    if answer not in ScenarioAttempt.Answer.values:
+        return render(request, 'game/player/partials/error.html', {'message': 'Choose Phishing or Legit to continue.'}, status=400)
+    if not membership:
+        return render(request, 'game/player/partials/error.html', {'message': 'Join a workspace team before playing.'}, status=403)
+    training_round, scenario, state = _active_round(request, membership)
+    if not training_round or not scenario:
+        return render(request, 'game/player/partials/error.html', {'message': 'This round has ended. Start a new one from Home.'}, status=409)
+    if ScenarioAttempt.objects.filter(user=request.user, scenario=scenario).exists():
+        return render(request, 'game/player/partials/error.html', {'message': 'This email has already been answered. Points can only be earned once.'}, status=409)
+    try:
+        with transaction.atomic():
+            attempt = ScenarioAttempt.objects.create(
+                user=request.user, training_round=training_round, scenario=scenario,
+                answer=answer, response_time_ms=0,
+            )
+    except IntegrityError:
+        return render(request, 'game/player/partials/error.html', {'message': 'This email has already been answered.'}, status=409)
+    return _render_feedback(request, attempt, state)
+
+
+@login_required
+@require_POST
+def next_player_screen(request):
+    membership = _participant_membership(request.user)
+    if not membership:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Join a workspace team to continue.'})
+    training_round, scenario, state = _active_round(request, membership)
+    if not training_round or not scenario or not ScenarioAttempt.objects.filter(user=request.user, scenario=scenario).exists():
+        return render(request, 'game/player/partials/error.html', {'message': 'Answer the current email before continuing.'}, status=409)
+    state['index'] += 1
+    if state['index'] >= len(state['scenario_ids']):
+        training_round.status = TrainingRound.Status.COMPLETED
+        training_round.completed_at = timezone.now()
+        training_round.save(update_fields=('status', 'completed_at'))
+        request.session.pop('player_round', None)
+        attempts = list(training_round.attempts.select_related('scenario').all())
+        score = sum(item.was_correct for item in attempts)
+        points = ScenarioAttempt.objects.filter(user=request.user, answer=F('scenario__kind')).values('scenario_id').distinct().count()
+        team = Team.objects.filter(memberships__membership=membership).first()
+        rows = _leaderboard_rows(membership.organization, team)
+        rank = next((row['rank'] for row in rows if row['user_id'] == request.user.pk), None)
+        return render(request, 'game/player/partials/summary.html', {
+            'score': score, 'total': len(attempts), 'points': sum(item.was_correct for item in attempts),
+            'missed': [item.scenario for item in attempts if not item.was_correct], 'rank': rank,
+        })
+    state['shown_at'] = timezone.now().isoformat()
+    request.session['player_round'] = state
+    scenario = Scenario.objects.filter(pk=state['scenario_ids'][state['index']], organization=membership.organization, status=Scenario.Status.LIVE).first()
+    if not scenario:
+        return render(request, 'game/player/partials/error.html', {'message': 'This email is no longer available.'}, status=409)
+    return _render_current_play(request, membership, scenario)
+
+
+@login_required
+def player_league(request):
+    membership = _participant_membership(request.user)
+    team = Team.objects.filter(memberships__membership=membership).first() if membership else None
+    period = request.GET.get('period') == 'all'
+    today = timezone.localdate()
+    since = None if period else _day_start(today - timedelta(days=today.weekday()))
+    if since:
+        reset = team.weekly_leaderboard_resets.first() if team else None
+        if reset and reset.reset_at > since:
+            since = reset.reset_at
+    rows = _leaderboard_rows(membership.organization, team, since) if membership and team and not team.league_hidden else []
+    return render(request, 'game/player/partials/league.html', {
+        'rows': rows, 'period': 'all' if period else 'weekly',
+        'hidden': bool(team and team.league_hidden), 'team': team,
+    })
+
+
+@login_required
+def player_league_page(request):
+    if request.user.is_staff:
+        return redirect('game:dashboard')
+    membership = _participant_membership(request.user)
+    team = Team.objects.filter(memberships__membership=membership).first() if membership else None
+    period = request.GET.get('period') == 'all'
+    today = timezone.localdate()
+    since = None if period else _day_start(today - timedelta(days=today.weekday()))
+    if since and team:
+        reset = team.weekly_leaderboard_resets.first()
+        if reset and reset.reset_at > since:
+            since = reset.reset_at
+    rows = _leaderboard_rows(membership.organization, team, since) if membership and team and not team.league_hidden else []
+    context = _player_context(request)
+    context.update({
+        'rows': rows, 'period': 'all' if period else 'weekly',
+        'hidden': bool(team and team.league_hidden), 'team': team,
+        'active_nav': 'league', 'initial_template': 'game/player/partials/league.html',
+        'page_title': 'League | Clickwise',
+        'participant_points': context['points'], 'participant_streak': context['streak'],
+    })
+    return render(request, 'game/player/app.html', context)
+
+
+@login_required
+def player_summary(request):
+    membership = _participant_membership(request.user)
+    if membership is None:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Join a workspace team to see your round summaries.'})
+    training_round = TrainingRound.objects.filter(
+        membership=membership, status=TrainingRound.Status.COMPLETED,
+    ).first()
+    if training_round is None:
+        return render(request, 'game/player/partials/empty.html', {'message': 'Complete a round to see your summary.'})
+    attempts = list(training_round.attempts.select_related('scenario').all())
+    team = Team.objects.filter(memberships__membership=membership).first()
+    rows = _leaderboard_rows(membership.organization, team)
+    rank = next((row['rank'] for row in rows if row['user_id'] == request.user.pk), None)
+    return render(request, 'game/player/partials/summary.html', {
+        'score': sum(item.was_correct for item in attempts),
+        'total': len(attempts),
+        'points': sum(item.was_correct for item in attempts),
+        'missed': [item.scenario for item in attempts if not item.was_correct],
+        'rank': rank,
+    })
+
+
+@login_required
+@require_POST
+def join_team(request):
+    raw_code = request.POST.get('join_code', '').strip().upper()
+    if len(raw_code) != 16 or not raw_code.isalnum():
+        return render(request, 'game/player/partials/error.html', {'message': 'Enter a valid 16-character team code.'}, status=400)
+    digest = hashlib.sha256(raw_code.encode()).hexdigest()
+    team = Team.objects.select_related('organization').filter(join_code_digest=digest).first()
+    if not team:
+        return render(request, 'game/player/partials/error.html', {'message': 'That team code was not found. Check it and try again.'}, status=404)
+    existing = OrganizationMembership.objects.filter(user=request.user, is_active=True).exclude(organization=team.organization).first()
+    if existing:
+        return render(request, 'game/player/partials/error.html', {'message': 'Your account is already connected to a different workspace.'}, status=409)
+    membership, _ = OrganizationMembership.objects.get_or_create(
+        organization=team.organization, user=request.user,
+        defaults={'role': OrganizationMembership.Role.PARTICIPANT},
+    )
+    if membership.role != OrganizationMembership.Role.PARTICIPANT:
+        return render(request, 'game/player/partials/error.html', {'message': 'This account cannot join a participant team.'}, status=403)
+    if not membership.is_active:
+        membership.is_active = True
+        membership.save(update_fields=('is_active',))
+    TeamMembership.objects.get_or_create(team=team, membership=membership)
+    return render(request, 'game/player/partials/joined.html', {'team': team})
 
 
 SECTION_DETAILS = {
@@ -508,27 +812,39 @@ def _leaderboard_rows(organization, team, since=None):
     memberships = list(memberships.select_related('user').distinct())
     if not memberships:
         return []
+    middle_names = dict(UserProfile.objects.filter(
+        user_id__in=[membership.user_id for membership in memberships],
+    ).values_list('user_id', 'middle_name'))
 
     scores = ScenarioAttempt.objects.filter(
-        training_round__membership_id__in=[membership.pk for membership in memberships],
+        user_id__in=[membership.user_id for membership in memberships],
         training_round__membership__organization=organization,
     )
     if since is not None:
         scores = scores.filter(submitted_at__gte=since)
-    points_by_membership = dict(
-        scores.values('training_round__membership_id')
-        .annotate(points=Count('pk', filter=Q(answer=F('scenario__kind'))))
-        .values_list('training_round__membership_id', 'points')
+    points_by_user = dict(
+        scores.values('user_id')
+        .annotate(
+            points=Count(
+                'scenario_id',
+                filter=Q(answer=F('scenario__kind')),
+                distinct=True,
+            ),
+        )
+        .values_list('user_id', 'points')
     )
 
     entries = [
         {
-            'display_name': membership.user.get_full_name().strip()
-            or membership.user.get_username(),
-            'points': points_by_membership[membership.pk],
+            'user_id': membership.user_id,
+            'display_name': ' '.join(part for part in (
+                membership.user.first_name,
+                middle_names.get(membership.user_id, ''),
+                membership.user.last_name,
+            ) if part.strip()).strip() or membership.user.get_username(),
+            'points': points_by_user.get(membership.user_id, 0),
         }
         for membership in memberships
-        if membership.pk in points_by_membership
     ]
     entries.sort(key=lambda entry: (-entry['points'], entry['display_name'].casefold()))
     previous_points = None
@@ -640,6 +956,7 @@ def _dashboard_response(
         'weekly_leaderboard_rows': weekly_rows,
         'weekly_reset_at': reset_at,
         'join_code_reveal': reveal,
+        'dashboard_data': _dashboard_context(request.user)[2],
     })
     response['Cache-Control'] = 'private, no-store'
     return response

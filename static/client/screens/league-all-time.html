@@ -1,0 +1,28 @@
+<section class="player-card league-card" data-screen-view="league" aria-labelledby="league-title">
+  <div class="screen-topline">
+    <div><p class="player-eyebrow">YOUR TEAM</p><h2 id="league-title">League table</h2></div>
+    <span class="league-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 4 2 3 2-4 2 4 2-3 2 8H6l2-8Z"/><path d="M6 12v3h12v-3"/><path d="M8 18h8M7 21h10"/></svg></span>
+  </div>
+
+  <div class="league-tabs" aria-label="League period">
+    <button type="button" aria-pressed="false"
+      hx-get="/static/client/screens/league-weekly.html" hx-target="#player-screen" hx-swap="innerHTML">This week</button>
+    <button type="button" aria-pressed="true" class="is-selected"
+      hx-get="/static/client/screens/league-all-time.html" hx-target="#player-screen" hx-swap="innerHTML">All time</button>
+  </div>
+
+  <div class="league-table-wrap">
+    <table class="league-table">
+      <thead><tr><th scope="col">Rank</th><th scope="col">Display name</th><th scope="col">Points</th></tr></thead>
+      <tbody><tr><td colspan="3">
+        <div class="empty-league">
+          <span class="empty-league-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/></svg></span>
+          <strong>No scores on the board yet</strong>
+          <p>Your all-time points will show up here.</p>
+        </div>
+      </td></tr></tbody>
+    </table>
+  </div>
+  <button class="button-primary button-next" type="button"
+    hx-get="/static/client/screens/home.html" hx-target="#player-screen" hx-swap="innerHTML">Back to home</button>
+</section>

@@ -1,0 +1,59 @@
+{% load static lucide %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn practical ways to recognise phishing and suspicious messages with Clickwise.">
+  <title>{{ page_title|default:'Clickwise' }} | Clickwise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  {% block page_styles %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/participant.css' %}">
+</head>
+<body class="participant-body" id="top" data-idle-timeout-seconds="900">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="participant-header">
+    <a class="participant-brand" href="{% url 'game:player-home' %}" aria-label="Clickwise home"><span>click</span><strong>wise</strong></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="participant-navigation" data-nav-toggle>
+      {% lucide 'menu' 'nav-toggle-icon' %}<span class="visually-hidden">Open navigation</span>
+    </button>
+    <nav class="participant-navigation{% if nav_open %} is-open{% endif %}" id="participant-navigation" aria-label="Participant navigation" data-nav-drawer>
+      <a href="{% url 'game:player-home' %}"{% if active_nav == 'home' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{% url 'learn:paths' %}"{% if active_nav == 'learn' %} aria-current="page"{% endif %}>Learn</a>
+      <a href="{% url 'game:player-play-page' %}"{% if active_nav == 'play' %} aria-current="page"{% endif %}>Play</a>
+      <a href="{% url 'game:player-league-page' %}"{% if active_nav == 'league' %} aria-current="page"{% endif %}>League</a>
+    </nav>
+    <div class="participant-tools">
+      <button class="header-icon-button search-trigger" type="button" aria-label="Search learning paths" data-search-trigger>{% lucide 'search' %}</button>
+      <div class="notification-wrap">
+        <button class="header-icon-button notification-trigger" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="participant-notifications" data-notification-trigger>{% lucide 'bell' %}<span class="notification-dot" aria-hidden="true"></span></button>
+        <div class="notification-popover" id="participant-notifications" hidden data-notification-popover><strong>All caught up</strong><p>You have no new notifications.</p></div>
+      </div>
+      <span class="stat-chip points-chip" aria-label="{{ participant_points|default_if_none:120 }} points">{% lucide 'star' %}<strong>{{ participant_points|default_if_none:120 }}</strong></span>
+      <span class="stat-chip streak-chip" aria-label="{{ participant_streak|default_if_none:4 }} day streak">{% lucide 'flame' %}<strong>{{ participant_streak|default_if_none:4 }}</strong></span>
+      <details class="avatar-menu">
+        <summary aria-label="Open account menu"><span class="avatar-initials">{% if request.user.first_name %}{{ request.user.first_name|first|upper }}{% else %}{{ request.user.username|first|upper }}{% endif %}{% if request.user.last_name %}{{ request.user.last_name|first|upper }}{% endif %}</span></summary>
+        <div class="avatar-popover">
+          <span class="avatar-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+          <a href="{% url 'learn:coming-soon' 'profile' %}">Profile</a>
+          <a href="{% url 'learn:coming-soon' 'settings' %}">Settings</a>
+          <form method="post" action="{% url 'logout' %}" data-session-logout>{% csrf_token %}<button type="submit">Log out</button></form>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<p class="toast-message" role="status">{{ message }}</p>{% endfor %}</div>{% endif %}
+  <main id="main-content" class="participant-main">
+    {% block participant_content %}{% endblock %}
+  </main>
+  <footer class="participant-footer">
+    <span>© Clickwise</span>
+    <nav aria-label="Footer links"><a href="{% url 'learn:coming-soon' 'help' %}">Help</a><a href="{% url 'learn:coming-soon' 'privacy' %}">Privacy</a><a href="{% url 'learn:coming-soon' 'terms' %}">Terms</a></nav>
+  </footer>
+  {% block page_scripts %}<script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
+  <script src="{% static 'js/idle-timeout.js' %}" defer></script>
+</body>
+</html>

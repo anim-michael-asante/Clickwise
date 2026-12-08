@@ -1,0 +1,30 @@
+<section class="player-card summary-card" data-screen-view="summary" aria-labelledby="summary-title">
+  <div class="summary-confetti" aria-hidden="true"><span></span><span></span><span></span></div>
+  <p class="player-eyebrow">ROUND COMPLETE</p>
+  <h2 id="summary-title">Nice work showing up.</h2>
+  <p class="summary-intro">Your final results will appear here after the server records your round.</p>
+
+  <div class="summary-score">
+    <span>Your score</span>
+    <strong>— <small>/ 5</small></strong>
+    <span class="score-points">— points earned</span>
+  </div>
+
+  <div class="summary-stats">
+    <article><span>Correct</span><strong>—</strong></article>
+    <article><span>New weekly rank</span><strong>—</strong></article>
+  </div>
+
+  <section class="missed-flags">
+    <div class="screen-topline">
+      <div><p class="player-eyebrow">KEEP AN EYE OUT</p><h3>Red flags to revisit</h3></div>
+      <span aria-hidden="true">↗</span>
+    </div>
+    <p>The server will list any clues you missed after your round.</p>
+  </section>
+
+  <button class="button-primary button-next" type="button"
+    hx-get="/static/client/screens/home.html" hx-target="#player-screen" hx-swap="innerHTML">
+    <span>Back to home</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  </button>
+</section>

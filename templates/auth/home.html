@@ -4,32 +4,67 @@
   {% load static %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Workspace | Clickwise</title>
+  <meta name="description" content="Practice spotting suspicious emails with Clickwise.">
+  <title>Practice | Clickwise</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'auth/auth.css' %}">
-  <script src="{% static 'auth/auth.js' %}" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'client/player.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'client/player.js' %}" defer></script>
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
 </head>
-<body data-idle-timeout-seconds="900">
-  <main class="auth-layout">
-    {% include "auth/partials/story_panel.html" %}
+<body data-idle-timeout-seconds="900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="player-header">
+    <a class="player-brand" href="{% url 'home' %}" aria-label="Clickwise home">
+      <span class="brand-wordmark">click<span>wise</span></span>
+    </a>
+    <p class="player-greeting">Hey, {{ request.user.first_name|default:"there" }}!</p>
+    <form method="post" action="{% url 'logout' %}" class="player-logout" data-session-logout>
+      {% csrf_token %}
+      <button type="submit" aria-label="Log out">Log out</button>
+    </form>
+  </header>
 
-    <section class="auth-panel" aria-labelledby="form-title">
-      <div class="auth-content">
-        <a class="brand" href="{% url 'home' %}" aria-label="Clickwise home">
-          <span class="brand-wordmark">click<span class="brand-wordmark-accent">wise</span></span>
-        </a>
-        <h1 id="form-title">Welcome, {{ request.user.first_name }}.</h1>
-        <p class="form-intro">Your account is ready. Clickwise campaign tools are coming soon.</p>
-        <form method="post" action="{% url 'logout' %}" class="workspace-actions" data-session-logout>
-          {% csrf_token %}
-          <button class="submit-button" type="submit">Sign out</button>
-        </form>
-        {% include "auth/partials/legal_links.html" %}
-      </div>
-    </section>
+  <main class="player-main">
+    <div class="player-heading">
+      <p class="player-eyebrow">CLICKWISE PRACTICE</p>
+      <h1>Spot the phish</h1>
+      <p>Pause, look closer, and build your instincts one email at a time.</p>
+    </div>
+
+    <div id="player-screen" class="player-screen" aria-live="polite" aria-atomic="true"
+      hx-get="{% static 'client/screens/home.html' %}" hx-trigger="load" hx-swap="innerHTML">
+      <div class="player-loading" role="status">Getting your practice space ready…</div>
+    </div>
   </main>
+
+  <div class="player-error-trigger"
+    hx-get="{% static 'client/screens/error.html' %}"
+    hx-trigger="htmx:sendError from:body, htmx:responseError from:body"
+    hx-target="#player-screen" hx-swap="innerHTML" aria-hidden="true"></div>
+
+  <nav class="player-nav" aria-label="Practice screens">
+    <button type="button" class="is-current" data-screen="home" aria-current="page"
+      hx-get="{% static 'client/screens/home.html' %}" hx-target="#player-screen" hx-swap="innerHTML">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg></span><span>Home</span>
+    </button>
+    <button type="button" data-screen="play"
+      hx-get="{% static 'client/screens/play.html' %}" hx-target="#player-screen" hx-swap="innerHTML">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span>Play</span>
+    </button>
+    <button type="button" data-screen="feedback"
+      hx-get="{% static 'client/screens/feedback.html' %}" hx-target="#player-screen" hx-swap="innerHTML">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><circle cx="12" cy="12" r="10"/></svg></span><span>Feedback</span>
+    </button>
+    <button type="button" data-screen="summary"
+      hx-get="{% static 'client/screens/summary.html' %}" hx-target="#player-screen" hx-swap="innerHTML">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Summary</span>
+    </button>
+    <button type="button" data-screen="league"
+      hx-get="{% static 'client/screens/league-weekly.html' %}" hx-target="#player-screen" hx-swap="innerHTML">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 4 2 3 2-4 2 4 2-3 2 8H6l2-8Z"/><path d="M6 12v3h12v-3"/><path d="M8 18h8M7 21h10"/></svg></span><span>League</span>
+    </button>
+  </nav>
 </body>
 </html>

@@ -1,0 +1,8 @@
+<section class="player-card error-card" data-screen-view="error" aria-labelledby="player-error-title">
+  <span class="error-mark" aria-hidden="true">!</span>
+  <p class="player-eyebrow">CONNECTION ISSUE</p>
+  <h2 id="player-error-title">We couldn’t load that screen.</h2>
+  <p class="error-copy">Check your connection and try again. Your answer won’t be counted unless Clickwise confirms it.</p>
+  <button class="button-primary button-next" type="button"
+    hx-get="/static/client/screens/home.html" hx-target="#player-screen" hx-swap="innerHTML">Back to home</button>
+</section>

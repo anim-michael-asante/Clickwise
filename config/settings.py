@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     'axes',
     'accounts.apps.AccountsConfig',
     'game.apps.GameConfig',
+    'learn.apps.LearnConfig',
 ]
 
 MIDDLEWARE = [

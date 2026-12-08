@@ -1,0 +1,36 @@
+<section class="player-card feedback-card" data-screen-view="feedback" aria-labelledby="feedback-title">
+  <div class="screen-topline">
+    <div>
+      <p class="player-eyebrow">FEEDBACK · EMAIL 1 OF 5</p>
+      <h2 id="feedback-title">Here’s what to notice</h2>
+    </div>
+    <span class="feedback-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/></svg></span>
+  </div>
+
+  <div class="feedback-result result-preview">
+    <span class="result-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+    <div>
+      <strong>Answer result goes here</strong>
+      <p>The server checks your answer and returns the right or wrong result.</p>
+    </div>
+  </div>
+
+  <div class="feedback-section">
+    <p class="player-eyebrow">RED FLAGS</p>
+    <ul class="flag-list">
+      <li><span aria-hidden="true">!</span><div><strong>Unexpected urgency</strong><p>Pressure can make it harder to pause and check.</p></div></li>
+      <li><span aria-hidden="true">!</span><div><strong>Sender doesn’t match the service</strong><p>Check the full address, not just the display name.</p></div></li>
+      <li><span aria-hidden="true">!</span><div><strong>Link destination needs a closer look</strong><p>Tap a link to reveal its real destination before deciding.</p></div></li>
+    </ul>
+  </div>
+
+  <div class="learn-note">
+    <strong>Why it matters</strong>
+    <p>A familiar logo or reassuring sign-off doesn’t prove a message is genuine. Verify sensitive requests through a trusted channel.</p>
+  </div>
+
+  <button class="button-primary button-next" type="button"
+    hx-get="/static/client/screens/play.html" hx-target="#player-screen" hx-swap="innerHTML">
+    <span>Next email</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  </button>
+</section>

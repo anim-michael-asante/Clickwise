@@ -81,6 +81,7 @@ class NormalizedTrainingDataTests(TestCase):
         )
         cls.attempt = ScenarioAttempt.objects.create(
             training_round=cls.training_round,
+            user=cls.admin,
             scenario=cls.scenario,
             answer=ScenarioAttempt.Answer.PHISHING,
             response_time_ms=12000,
@@ -127,6 +128,7 @@ class NormalizedTrainingDataTests(TestCase):
     def test_training_round_cannot_attempt_another_organizations_scenario(self):
         attempt = ScenarioAttempt(
             training_round=self.training_round,
+            user=self.admin,
             scenario=self.other_scenario,
             answer=ScenarioAttempt.Answer.LEGITIMATE,
             response_time_ms=10000,
@@ -211,6 +213,86 @@ class DashboardStaffAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
+class ParticipantPracticeFlowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        user_model = get_user_model()
+        cls.player = user_model.objects.create_user(username='player_one', password='test-only-password')
+        cls.other_player = user_model.objects.create_user(username='player_two', password='test-only-password')
+        cls.plan = Plan.objects.get(code='free')
+        cls.organization = Organization.objects.create(name='Practice Workspace', plan=cls.plan)
+        cls.membership = OrganizationMembership.objects.create(
+            organization=cls.organization, user=cls.player,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        cls.category = ScenarioCategory.objects.create(organization=cls.organization, name='Practice')
+        cls.scenarios = [Scenario.objects.create(
+            organization=cls.organization, category=cls.category,
+            title=f'Practice email {index}', sender_name='Practice sender',
+            sender_address='sender@example.test', subject='A practice message',
+            body='Review the details.', link_text='Review',
+            link_url='https://example.test/review', explanation='Check the sender.',
+            kind=kind, status=Scenario.Status.LIVE,
+        ) for index, kind in enumerate((Scenario.Kind.PHISHING, Scenario.Kind.LEGITIMATE), start=1)]
+
+    def setUp(self):
+        self.client.force_login(self.player)
+
+    def _start_round(self):
+        response = self.client.post(reverse('game:player-start-round'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Practice sender')
+        return response
+
+    def test_round_serves_server_selected_scenario_without_answer_key_or_real_link(self):
+        response = self._start_round()
+        self.assertNotContains(response, 'is_phishing')
+        self.assertNotContains(response, 'phishing</td>')
+        self.assertNotContains(response, 'href="https://example.test/review"')
+        self.assertContains(response, 'data-real-url="https://example.test/review"')
+
+    def test_answer_tampering_cannot_select_scenario_and_replay_cannot_score_twice(self):
+        self._start_round()
+        state = self.client.session['player_round']
+        chosen = state['scenario_ids'][0]
+        other_id = next(s.pk for s in self.scenarios if s.pk != chosen)
+        answer = Scenario.objects.get(pk=chosen).kind
+        response = self.client.post(reverse('game:player-answer'), {
+            'answer': answer, 'scenario_id': other_id,
+        })
+        self.assertEqual(response.status_code, 200)
+        attempt = ScenarioAttempt.objects.get(user=self.player)
+        self.assertEqual(attempt.scenario_id, chosen)
+        self.assertContains(response, 'Why it matters')
+        replay = self.client.post(reverse('game:player-answer'), {'answer': answer})
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(ScenarioAttempt.objects.filter(user=self.player).count(), 1)
+
+    def test_another_user_cannot_access_the_round_from_a_copied_round_identifier(self):
+        self._start_round()
+        copied_round_state = self.client.session['player_round']
+        other_client = self.client_class()
+        other_client.force_login(self.other_player)
+        other_client.session['player_round'] = copied_round_state
+        other_client.session.save()
+        response = other_client.get(reverse('game:player-current'))
+        self.assertContains(response, 'Join a workspace team')
+        self.assertNotContains(response, 'Practice sender')
+
+    def test_same_scenario_cannot_be_attempted_in_a_later_round(self):
+        self._start_round()
+        state = self.client.session['player_round']
+        scenario = Scenario.objects.get(pk=state['scenario_ids'][0])
+        training_round = TrainingRound.objects.create(membership=self.membership, round_number=99)
+        ScenarioAttempt.objects.create(
+            training_round=training_round, user=self.player, scenario=scenario,
+            answer=scenario.kind, response_time_ms=0,
+        )
+        self.client.session.pop('player_round', None)
+        self._start_round()
+        self.assertNotEqual(self.client.session['player_round']['scenario_ids'][0], scenario.pk)
+
+
 class DashboardDataTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -273,12 +355,14 @@ class DashboardDataTests(TestCase):
         training_round.save(update_fields=('status', 'completed_at'))
         cls.correct_attempt = ScenarioAttempt.objects.create(
             training_round=training_round,
+            user=cls.participant,
             scenario=cls.phishing_scenario,
             answer=ScenarioAttempt.Answer.PHISHING,
             response_time_ms=38000,
         )
         cls.missed_attempt = ScenarioAttempt.objects.create(
             training_round=training_round,
+            user=cls.participant,
             scenario=cls.legitimate_scenario,
             answer=ScenarioAttempt.Answer.PHISHING,
             response_time_ms=52000,
@@ -350,7 +434,7 @@ class DashboardDataTests(TestCase):
         self.assertEqual(response.context['stats']['participants'], 0)
         self.assertEqual(response.context['stats']['scenarios'], 0)
         self.assertEqual(response.context['dashboard_data']['scenarios'], [])
-        self.assertContains(response, 'No scenarios in this view')
+        self.assertContains(response, 'Create a workspace')
 
     def test_dashboard_denies_authenticated_non_staff_users(self):
         user = get_user_model().objects.create_user(

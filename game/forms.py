@@ -212,3 +212,24 @@ class TeamEditForm(TeamForm):
 
     class Meta(TeamForm.Meta):
         fields = ('name', 'league_hidden')
+
+
+class TeamJoinForm(forms.Form):
+    join_code = forms.CharField(
+        max_length=16,
+        min_length=16,
+        strip=True,
+        widget=forms.TextInput(attrs={
+            'autocomplete': 'one-time-code',
+            'autocapitalize': 'characters',
+            'spellcheck': 'false',
+            'placeholder': '16-character team code',
+        }),
+        label='Team join code',
+    )
+
+    def clean_join_code(self):
+        code = self.cleaned_data['join_code'].strip().upper()
+        if not code.isalnum():
+            raise forms.ValidationError('Enter the 16-character code from your team admin.')
+        return code

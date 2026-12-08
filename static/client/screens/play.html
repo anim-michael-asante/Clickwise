@@ -1,0 +1,61 @@
+<section class="player-card play-card" data-screen-view="play" aria-labelledby="play-title">
+  <div class="screen-topline">
+    <div>
+      <p class="player-eyebrow">ROUND IN PROGRESS</p>
+      <h2 id="play-title">Take a closer look</h2>
+    </div>
+    <span class="round-count">1 <span>of</span> 5</span>
+  </div>
+  <div class="round-progress" role="progressbar" aria-label="Round progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="1">
+    <span></span>
+  </div>
+
+  <article class="email-card" aria-label="Practice email">
+    <div class="mail-toolbar">
+      <span class="mail-dot"></span><span class="mail-dot"></span><span class="mail-dot"></span>
+      <span class="mail-label">INBOX <span aria-hidden="true">/</span> MESSAGE</span>
+    </div>
+    <div class="mail-meta">
+      <div class="sender-avatar" aria-hidden="true">A</div>
+      <div class="sender-copy">
+        <strong>Account Support</strong>
+        <span>support@secure-notice.example</span>
+      </div>
+      <time datetime="2026-12-08T09:42">9:42 AM</time>
+    </div>
+    <div class="mail-subject">
+      <span>Subject</span>
+      <h3>Action needed to keep your account active</h3>
+    </div>
+    <div class="mail-body">
+      <p>Hello Ama,</p>
+      <p>We noticed a sign-in that needs your attention. Please review your account activity using the button below.</p>
+      <span class="simulated-link" role="button" tabindex="0"
+        data-real-url="https://account-check.secure-notice.example/review">
+        Review account activity
+      </span>
+      <p>If you did not request this, you can safely ignore this message.</p>
+      <p class="mail-signoff">Thanks,<br>Account Support</p>
+    </div>
+    <div class="url-reveal" data-url-reveal role="status" aria-live="polite" hidden>
+      <span>Link destination</span>
+      <code data-url-output></code>
+    </div>
+  </article>
+
+  <p class="play-prompt">What would you do with this email?</p>
+  <form class="answer-actions" method="post" action="/round/answer/"
+    hx-post="/round/answer/" hx-target="#player-screen" hx-swap="innerHTML"
+    hx-indicator=".answer-loading" hx-disabled-elt="find button">
+    <button class="button-answer button-phishing" type="submit" name="answer" value="phishing">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <span>Phishing</span>
+    </button>
+    <button class="button-answer button-legitimate" type="submit" name="answer" value="legitimate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+      <span>Legit</span>
+    </button>
+  </form>
+  <p class="answer-loading htmx-indicator" role="status">Checking your answer…</p>
+  <p class="play-helper">You can’t open links here. Tap one to check where it goes.</p>
+</section>

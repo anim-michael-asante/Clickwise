@@ -1,0 +1,18 @@
+<section class="player-card home-card" data-screen-view="home" aria-labelledby="home-title">
+  <p class="player-eyebrow">YOUR PRACTICE SPACE</p><h1 id="home-title">Ready when you are, {{ request.user.first_name|default:request.user.username }}</h1>
+  <div class="player-stats" aria-label="Your practice stats">
+    <article class="player-stat points-stat"><span>Points</span><strong>{{ points }}</strong></article>
+    <article class="player-stat streak-stat"><span>Streak</span><strong>{{ streak }} days</strong></article>
+    <article class="player-stat rank-stat"><span>Weekly rank</span><strong>{% if rank %}{{ rank }}{% else %}—{% endif %}</strong></article>
+  </div>
+  {% if membership %}<p>{{ membership.organization.name }}</p>{% endif %}
+  {% if not team %}<form class="team-join-form" method="post" action="{% url 'game:player-team-join' %}" hx-post="{% url 'game:player-team-join' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}<label for="team-code">Have a team code?</label><input id="team-code" name="join_code" maxlength="16" autocomplete="off" required><button class="button-primary" type="submit">Join team</button></form>{% endif %}
+  <div class="home-action">
+    {% if membership %}
+      <p>Take a moment, check the details, and trust your instincts.</p>
+      <form method="post" action="{% url 'game:player-start-round' %}" hx-post="{% url 'game:player-start-round' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}<button class="button-primary button-start" type="submit">Start a round <span aria-hidden="true">→</span></button></form>
+    {% else %}
+      <p class="join-guidance">Join your workspace team to unlock practice rounds and your league.</p>
+    {% endif %}
+  </div>
+</section>

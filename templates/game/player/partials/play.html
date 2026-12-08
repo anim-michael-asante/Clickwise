@@ -1,0 +1,15 @@
+<section class="player-card play-card" data-screen-view="play" aria-labelledby="play-title">
+  <div class="screen-topline"><div><p class="player-eyebrow">ROUND IN PROGRESS</p><h2 id="play-title">Take a closer look</h2></div><span class="round-count">{{ index }} of {{ total }}</span></div>
+  <div class="round-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ index }}"><span class="progress-{% widthratio index total 10 %}"></span></div>
+  <article class="email-card" aria-label="Practice email"><div class="mail-toolbar"><span class="mail-dot"></span><span class="mail-dot"></span><span class="mail-dot"></span><span class="mail-label">INBOX / MESSAGE</span></div>
+    <div class="mail-meta"><div class="sender-avatar" aria-hidden="true">{{ scenario.sender_name|first|upper }}</div><div class="sender-copy"><strong>{{ scenario.sender_name }}</strong><span>{{ scenario.sender_address }}</span></div></div>
+    <div class="mail-subject"><span>Subject</span><h3>{{ scenario.subject }}</h3></div>
+    <div class="mail-body">{{ scenario.body|linebreaks }}{% if scenario.link_text %}<span class="simulated-link" role="button" tabindex="0" data-real-url="{{ scenario.link_url }}">{{ scenario.link_text }}</span>{% endif %}</div>
+    <div class="url-reveal" data-url-reveal role="status" aria-live="polite" hidden><span>Link destination</span><code data-url-output></code></div>
+  </article>
+  <p class="play-prompt">What would you do with this email?</p>
+  <form class="answer-actions" method="post" action="{% url 'game:player-answer' %}" hx-post="{% url 'game:player-answer' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}
+    <button class="button-answer button-phishing" type="submit" name="answer" value="phishing">⚠ <span>Phishing</span></button><button class="button-answer button-legitimate" type="submit" name="answer" value="legitimate">✓ <span>Legit</span></button>
+  </form>
+  <p class="play-helper">Tap a link to check its destination. It cannot open a website here.</p>
+</section>

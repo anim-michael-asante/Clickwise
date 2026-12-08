@@ -1,0 +1,41 @@
+<section class="player-card home-card" data-screen-view="home" aria-labelledby="home-title">
+  <div class="welcome-row">
+    <div>
+      <p class="player-eyebrow">YOUR PRACTICE SPACE</p>
+      <h2 id="home-title">Ready when you are</h2>
+    </div>
+    <span class="streak-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/></svg></span>
+  </div>
+
+  <div class="player-stats" aria-label="Your practice stats">
+    <article class="player-stat points-stat">
+      <span>Points</span>
+      <strong>0</strong>
+      <small>Every sharp spot counts</small>
+    </article>
+    <article class="player-stat streak-stat">
+      <span>Streak</span>
+      <strong>0 <small>days</small></strong>
+      <small>One round can start it</small>
+    </article>
+    <article class="player-stat rank-stat">
+      <span>Weekly rank</span>
+      <strong>—</strong>
+      <small>Play to join the board</small>
+    </article>
+  </div>
+
+  <div class="home-action">
+    <p>Five quick emails. A sharper eye. You’ve got this.</p>
+    <button class="button-primary button-start" type="button"
+      hx-get="/static/client/screens/play.html" hx-target="#player-screen" hx-swap="innerHTML">
+      <span>Start a round</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+    </button>
+  </div>
+
+  <div class="home-tip">
+    <span class="tip-icon" aria-hidden="true">i</span>
+    <p>Real companies won’t mind if you take a moment to check.</p>
+  </div>
+</section>
