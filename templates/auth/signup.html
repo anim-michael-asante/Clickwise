@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'auth/auth.css' %}?v=auth-logo-3">
-  <script src="{% static 'auth/auth.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'auth/auth.css' %}?v=signup-wizard-1">
+  <script src="{% static 'auth/auth.js' %}?v=signup-wizard-1" defer></script>
 </head>
 <body>
   <main class="auth-layout signup-layout">
@@ -29,7 +29,7 @@
         <h1 id="form-title">Create your account</h1>
         <p class="form-intro">Start building safer habits with your team.</p>
 
-        <form class="auth-form" method="post" action="{% url 'signup' %}" data-auth-form="signup" novalidate>
+        <form class="auth-form" method="post" action="{% url 'signup' %}" data-auth-form="signup" data-signup-wizard novalidate>
           {% csrf_token %}
           {% if form.non_field_errors %}
             <div class="form-message" data-form-message data-kind="error" role="alert">
@@ -39,6 +39,19 @@
             <p class="form-message" data-form-message role="status" aria-live="polite" hidden></p>
           {% endif %}
 
+          <div class="signup-progress-wrap" data-signup-progress hidden>
+            <p class="signup-step-count" data-signup-step-count aria-live="polite">Step 1 of 4 - Your name</p>
+            <ol class="signup-progress" aria-label="Sign-up progress">
+              <li data-progress-item="0"><span class="signup-progress-number">1</span><span class="sr-only">Your name</span></li>
+              <li data-progress-item="1"><span class="signup-progress-number">2</span><span class="sr-only">Account details</span></li>
+              <li data-progress-item="2"><span class="signup-progress-number">3</span><span class="sr-only">Password</span></li>
+              <li data-progress-item="3"><span class="signup-progress-number">4</span><span class="sr-only">Review</span></li>
+            </ol>
+          </div>
+
+          <section class="signup-step" data-signup-step="0" aria-labelledby="signup-step-title-0">
+            <h2 id="signup-step-title-0">Your name</h2>
+            <p class="signup-step-intro">What should we call you?</p>
           <div class="form-field{% if form.first_name.errors %} is-invalid{% endif %}">
             <label for="id_first_name">First name</label>
             <input id="id_first_name" name="first_name" type="text" autocomplete="given-name" maxlength="150" data-trim="true" value="{{ form.first_name.value|default_if_none:'' }}" aria-describedby="id_first_name-error" aria-invalid="{% if form.first_name.errors %}true{% else %}false{% endif %}" placeholder="First name" required>
@@ -56,7 +69,11 @@
             <input id="id_last_name" name="last_name" type="text" autocomplete="family-name" maxlength="150" data-trim="true" value="{{ form.last_name.value|default_if_none:'' }}" aria-describedby="id_last_name-error" aria-invalid="{% if form.last_name.errors %}true{% else %}false{% endif %}" placeholder="Last name" required>
             <span class="field-error" id="id_last_name-error">{% if form.last_name.errors %}{{ form.last_name.errors.0 }}{% endif %}</span>
           </div>
+          </section>
 
+          <section class="signup-step" data-signup-step="1" aria-labelledby="signup-step-title-1">
+            <h2 id="signup-step-title-1">Account details</h2>
+            <p class="signup-step-intro">Choose a username and add your email.</p>
           <div class="form-field{% if form.username.errors %} is-invalid{% endif %}">
             <label for="id_username">Username</label>
             <input id="id_username" name="username" type="text" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" data-trim="true" value="{{ form.username.value|default_if_none:'' }}" aria-describedby="id_username-help id_username-error" aria-invalid="{% if form.username.errors %}true{% else %}false{% endif %}" placeholder="Choose a username" required>
@@ -69,7 +86,11 @@
             <input id="id_email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ form.email.value|default_if_none:'' }}" aria-describedby="id_email-error" aria-invalid="{% if form.email.errors %}true{% else %}false{% endif %}" placeholder="you@company.com" required>
             <span class="field-error" id="id_email-error">{% if form.email.errors %}{{ form.email.errors.0 }}{% endif %}</span>
           </div>
+          </section>
 
+          <section class="signup-step" data-signup-step="2" aria-labelledby="signup-step-title-2">
+            <h2 id="signup-step-title-2">Create a password</h2>
+            <p class="signup-step-intro">Use at least 8 characters to secure your account.</p>
           <div class="form-field{% if form.password1.errors %} is-invalid{% endif %}">
             <label for="id_password1">Password</label>
             <div class="password-control">
@@ -91,8 +112,25 @@
             </div>
             <span class="field-error" id="id_password2-error">{% if form.password2.errors %}{{ form.password2.errors.0 }}{% endif %}</span>
           </div>
+          </section>
 
-          <button class="submit-button" type="submit">Create account</button>
+          <section class="signup-step signup-review" data-signup-step="3" aria-labelledby="signup-step-title-3">
+            <h2 id="signup-step-title-3">Review your details</h2>
+            <p class="signup-step-intro">Check these details before creating your account.</p>
+            <dl class="signup-review-list">
+              <div><dt>Name</dt><dd data-review-name>-</dd></div>
+              <div><dt>Username</dt><dd data-review-username>-</dd></div>
+              <div><dt>Email</dt><dd data-review-email>-</dd></div>
+            </dl>
+            <p class="signup-review-privacy">Your password stays private and is never shown here.</p>
+          </section>
+
+          <div class="signup-step-actions" data-signup-actions hidden>
+            <button class="signup-back-button" type="button" data-signup-back>Back</button>
+            <button class="signup-next-button" type="button" data-signup-next>Continue</button>
+            <button class="submit-button signup-create-button" type="submit" hidden>Create account</button>
+          </div>
+          <noscript><button class="submit-button" type="submit">Create account</button></noscript>
         </form>
 
         <p class="switch-form">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>

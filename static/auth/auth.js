@@ -45,6 +45,82 @@ function findFirstInvalidField(fields) {
   return firstInvalidField;
 }
 
+for (const form of document.querySelectorAll("[data-signup-wizard]")) {
+  const steps = [...form.querySelectorAll("[data-signup-step]")];
+  const progress = form.querySelector("[data-signup-progress]");
+  const actions = form.querySelector("[data-signup-actions]");
+  const backButton = form.querySelector("[data-signup-back]");
+  const nextButton = form.querySelector("[data-signup-next]");
+  const createButton = form.querySelector(".signup-create-button");
+  const stepCount = form.querySelector("[data-signup-step-count]");
+  const message = form.querySelector("[data-form-message]");
+  const stepNames = ["Your name", "Account details", "Password", "Review"];
+  let activeStep = 0;
+
+  function updateReview() {
+    const firstName = form.querySelector("[name='first_name']").value.trim();
+    const middleName = form.querySelector("[name='middle_name']").value.trim();
+    const lastName = form.querySelector("[name='last_name']").value.trim();
+    form.querySelector("[data-review-name]").textContent = [firstName, middleName, lastName]
+      .filter(Boolean)
+      .join(" ") || "—";
+    form.querySelector("[data-review-username]").textContent = form.querySelector("[name='username']").value.trim() || "—";
+    form.querySelector("[data-review-email]").textContent = form.querySelector("[name='email']").value.trim() || "—";
+  }
+
+  function activateStep(index, focusHeading = false) {
+    activeStep = Math.max(0, Math.min(index, steps.length - 1));
+    form._activeSignupStep = activeStep;
+    steps.forEach((step, stepIndex) => {
+      step.hidden = stepIndex !== activeStep;
+      step.setAttribute("aria-hidden", String(stepIndex !== activeStep));
+    });
+    form.querySelectorAll("[data-progress-item]").forEach((item, itemIndex) => {
+      item.classList.toggle("is-complete", itemIndex < activeStep);
+      item.classList.toggle("is-current", itemIndex === activeStep);
+      if (itemIndex === activeStep) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    });
+    form.querySelector(".signup-progress").style.setProperty("--signup-progress", `${activeStep / (steps.length - 1) * 75}%`);
+    stepCount.textContent = `Step ${activeStep + 1} of ${steps.length} - ${stepNames[activeStep]}`;
+    backButton.disabled = activeStep === 0;
+    nextButton.hidden = activeStep === steps.length - 1;
+    createButton.hidden = activeStep !== steps.length - 1;
+    if (activeStep === steps.length - 1) updateReview();
+    if (focusHeading) steps[activeStep].querySelector("h2").focus();
+  }
+
+  form._activateSignupStep = activateStep;
+  form._signupSteps = steps;
+  progress.hidden = false;
+  actions.hidden = false;
+  steps.forEach((step) => {
+    step.querySelector("h2").tabIndex = -1;
+  });
+
+  const serverErrorStep = steps.findIndex((step) => step.querySelector(".form-field.is-invalid"));
+  const startStep = serverErrorStep >= 0 ? serverErrorStep : (message.dataset.kind === "error" ? steps.length - 1 : 0);
+  activateStep(startStep);
+
+  nextButton.addEventListener("click", () => {
+    const stepFields = [...steps[activeStep].querySelectorAll("input[required]")];
+    const invalidField = findFirstInvalidField(stepFields);
+    if (invalidField) {
+      message.dataset.kind = "error";
+      message.textContent = "Please correct the highlighted fields to continue.";
+      message.hidden = false;
+      invalidField.focus();
+      return;
+    }
+    message.hidden = true;
+    activateStep(activeStep + 1, true);
+  });
+
+  backButton.addEventListener("click", () => {
+    if (activeStep > 0) activateStep(activeStep - 1, true);
+  });
+}
+
 for (const form of authForms) {
   const fields = [...form.querySelectorAll("input[required]")];
   const message = form.querySelector("[data-form-message]");
@@ -67,7 +143,9 @@ for (const form of authForms) {
       }
       if (
         message.dataset.kind === "error" &&
-        fields.every((requiredField) => !validationMessage(requiredField))
+        (form._signupSteps
+          ? [...form._signupSteps[form._activeSignupStep].querySelectorAll("input[required]")]
+          : fields).every((requiredField) => !validationMessage(requiredField))
       ) {
         message.hidden = true;
       }
@@ -78,6 +156,10 @@ for (const form of authForms) {
     const firstInvalidField = findFirstInvalidField(fields);
     if (firstInvalidField) {
       event.preventDefault();
+      if (form._activateSignupStep) {
+        const invalidStep = form._signupSteps.findIndex((step) => step.contains(firstInvalidField));
+        if (invalidStep >= 0) form._activateSignupStep(invalidStep);
+      }
       message.dataset.kind = "error";
       message.textContent = "Please correct the highlighted fields.";
       message.hidden = false;

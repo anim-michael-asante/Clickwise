@@ -571,6 +571,208 @@ input:focus-visible {
   margin-top: var(--space-lg);
 }
 
+.signup-progress-wrap {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.signup-step-count {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.signup-progress {
+  --signup-progress: 0%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  position: relative;
+}
+
+.signup-progress::before,
+.signup-progress::after {
+  position: absolute;
+  top: 15px;
+  left: 12.5%;
+  height: 3px;
+  border-radius: 999px;
+  content: "";
+}
+
+.signup-progress::before {
+  right: 12.5%;
+  background: #DCE7EF;
+}
+
+.signup-progress::after {
+  width: var(--signup-progress);
+  background: #067BC2;
+  transition: width 180ms ease;
+}
+
+.signup-progress li {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+}
+
+.signup-progress-number {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 2px solid #DCE7EF;
+  border-radius: 50%;
+  color: #5B5877;
+  background: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.signup-progress li.is-current .signup-progress-number {
+  border-color: #055A8D;
+  color: #FFFFFF;
+  background: #055A8D;
+  box-shadow: 0 0 0 4px rgb(6 123 194 / 0.12);
+}
+
+.signup-progress li.is-complete .signup-progress-number {
+  border-color: #C7F0BD;
+  color: #31592A;
+  background: #C7F0BD;
+}
+
+.signup-step {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.signup-step h2 {
+  margin: 0;
+  color: #241E4E;
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.signup-step h2:focus {
+  border-radius: 2px;
+  outline: 3px solid rgb(6 123 194 / 0.45);
+  outline-offset: 4px;
+}
+
+.signup-step-intro {
+  margin: -10px 0 0;
+  color: #5B5877;
+  font-size: 14px;
+}
+
+.signup-review-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #DCE7EF;
+  border-radius: 12px;
+  background: #F4F8FB;
+}
+
+.signup-review-list > div {
+  display: grid;
+  grid-template-columns: minmax(86px, 0.4fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px 15px;
+}
+
+.signup-review-list > div + div {
+  border-top: 1px solid #DCE7EF;
+}
+
+.signup-review-list dt {
+  color: #5B5877;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.signup-review-list dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #241E4E;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.signup-review-privacy {
+  margin: 0;
+  color: #5B5877;
+  font-size: 13px;
+}
+
+.signup-step-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.signup-back-button,
+.signup-next-button {
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid #DCE7EF;
+  border-radius: 10px;
+  color: #055A8D;
+  background: #FFFFFF;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.signup-back-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.signup-next-button {
+  margin-left: auto;
+  border-color: #067BC2;
+  color: #FFFFFF;
+  background: #067BC2;
+}
+
+.signup-back-button:hover:not(:disabled) {
+  background: #F4F8FB;
+}
+
+.signup-next-button:hover {
+  background: #055A8D;
+}
+
+.signup-create-button {
+  width: auto;
+  min-width: 148px;
+  min-height: 48px;
+  margin: 0 0 0 auto;
+  border-radius: 10px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 /* Login shares the sign-up page's blue and green split layout. */
 .login-layout {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
