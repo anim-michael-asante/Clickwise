@@ -54,14 +54,18 @@ class AuthPageRouteTests(TestCase):
         self.assertContains(response, 'Cookies Policy')
         self.assertContains(response, 'Usage Policy')
 
-    def test_signup_and_login_include_rotating_hero_messages(self):
-        for route_name in ('signup', 'login'):
+    def test_signup_and_login_use_stable_hero_messages(self):
+        expected_copy = {
+            'signup': 'Create your Clickwise account',
+            'login': 'Welcome back',
+        }
+        for route_name, copy in expected_copy.items():
             with self.subTest(route=route_name):
                 response = self.client.get(reverse(route_name))
 
-                self.assertContains(response, 'data-hero-rotator')
-                for step in range(4):
-                    self.assertContains(response, f'data-hero-step="{step}"')
+                self.assertContains(response, copy)
+                self.assertNotContains(response, 'data-hero-rotator')
+                self.assertNotContains(response, 'data-hero-step')
 
     def test_login_rejects_post_without_csrf_token(self):
         client = Client(enforce_csrf_checks=True)

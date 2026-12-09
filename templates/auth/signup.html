@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'auth/auth.css' %}?v=signup-wizard-1">
+  <link rel="stylesheet" href="{% static 'auth/auth.css' %}?v=auth-responsive-5">
   <script src="{% static 'auth/auth.js' %}?v=signup-wizard-1" defer></script>
 </head>
 <body>
@@ -18,7 +18,7 @@
       <a class="login-hero-brand" href="{% url 'home' %}" aria-label="Clickwise home">
         <span class="brand-wordmark">click<span class="brand-wordmark-accent">wise</span></span>
       </a>
-      {% include "auth/partials/hero_message.html" %}
+      {% include "auth/partials/hero_message_static.html" with title="Build safer habits" subtitle="Create an account and practice spotting suspicious messages." only %}
     </aside>
 
     <section class="auth-panel" aria-labelledby="form-title">
