@@ -1388,20 +1388,20 @@ input:focus-visible {
   .auth-layout.login-layout,
   .auth-layout.signup-layout {
     grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
-    gap: 20px;
+    gap: 8px;
     min-height: 100vh;
-    padding: 20px;
+    padding: 8px;
     background: #141B2B;
   }
 
   .auth-layout .login-hero.signup-hero {
     display: flex;
-    min-height: calc(100vh - 40px);
+    min-height: calc(100vh - 16px);
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
     padding: clamp(40px, 6vw, 88px);
-    border-radius: 24px;
+    border-radius: 18px;
     background:
       radial-gradient(ellipse at 82% 18%, rgb(132 188 218 / 0.24), transparent 44%),
       linear-gradient(145deg, #055A8D, #141B2B 78%);
@@ -1460,7 +1460,7 @@ input:focus-visible {
     place-items: center;
     padding: clamp(28px, 4vw, 60px);
     border: 1px solid #DCE7EF;
-    border-radius: 24px;
+    border-radius: 18px;
     background: #FFFFFF;
   }
 
