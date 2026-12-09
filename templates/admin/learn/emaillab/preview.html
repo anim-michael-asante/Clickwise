@@ -1,0 +1,20 @@
+{% extends 'admin/base_site.html' %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/admin-lab-preview.css' %}">{% endblock %}
+{% block content %}
+<div class="module email-lab-preview">
+  <p><a href="{% url 'admin:learn_emaillab_change' lab.pk %}">← Back to lab editor</a></p>
+  <h1>{{ lab.title }}</h1>
+  <p>{{ lab.get_difficulty_display }} · {{ lab.category }} · {% if lab.is_phishing %}Phishing{% else %}Legitimate{% endif %}</p>
+  <h2>Inbox preview</h2>
+  <p><strong>From:</strong> {{ lab.sender_name }} &lt;{{ lab.sender_email }}&gt;</p>
+  <p><strong>Subject:</strong> {{ lab.subject }}</p>
+  <iframe title="Sanitized fictional email" sandbox="allow-same-origin" srcdoc="{{ lab.body_html|force_escape }}" class="email-lab-preview-frame"></iframe>
+  <h2>Answer key</h2>
+  <p><strong>Correct verdict:</strong> {{ lab.get_correct_verdict_display }}</p>
+  <p><strong>Explanation:</strong> {{ lab.explanation }}</p>
+  <p><strong>Safe action:</strong> {{ lab.safe_action }}</p>
+  <h3>Red flags</h3>
+  <ul>{% for flag in lab.red_flags.all %}<li><strong>{{ flag.get_element_display }} — {{ flag.label }}:</strong> {{ flag.explanation }}</li>{% empty %}<li>No red flags configured.</li>{% endfor %}</ul>
+</div>
+{% endblock %}

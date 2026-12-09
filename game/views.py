@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, F, Max, Q
+from django.db.models import Avg, Count, F, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -51,14 +51,28 @@ def _participant_membership(user):
 
 def player_context(request):
     membership = _participant_membership(request.user)
+    from learn.models import LabAttempt
+    lab_attempts = LabAttempt.objects.filter(user=request.user, is_scored=True)
+    lab_points = lab_attempts.aggregate(points=Sum('score'))['points'] or 0
     if membership is None:
-        return {'membership': None, 'team': None, 'points': 0, 'streak': 0, 'rank': None}
+        active_days = set(lab_attempts.exclude(completed_at__isnull=True).annotate(
+            day=TruncDate('completed_at'),
+        ).values_list('day', flat=True).distinct())
+        streak = 0
+        cursor = timezone.localdate()
+        while cursor in active_days:
+            streak += 1
+            cursor -= timedelta(days=1)
+        return {'membership': None, 'team': None, 'points': lab_points, 'streak': streak, 'rank': None}
     attempts = ScenarioAttempt.objects.filter(user=request.user)
-    points = attempts.filter(answer=F('scenario__kind')).values('scenario_id').distinct().count()
+    points = attempts.filter(answer=F('scenario__kind')).values('scenario_id').distinct().count() + lab_points
     team = Team.objects.filter(memberships__membership=membership).first()
     rows = _leaderboard_rows(membership.organization, team)
     rank = next((row['rank'] for row in rows if row['user_id'] == request.user.pk), None)
     active_days = set(attempts.annotate(day=TruncDate('submitted_at')).values_list('day', flat=True).distinct())
+    active_days.update(lab_attempts.exclude(completed_at__isnull=True).annotate(
+        day=TruncDate('completed_at'),
+    ).values_list('day', flat=True).distinct())
     streak = 0
     cursor = timezone.localdate()
     while cursor in active_days:
@@ -592,6 +606,8 @@ def _dashboard_context(user):
         'rounds': 0,
         'correct': 0,
         'missed': 0,
+        'lab_completions': 0,
+        'lab_points': 0,
     }
     today = timezone.localdate()
     month_start = today.replace(day=1)
@@ -603,6 +619,13 @@ def _dashboard_context(user):
             date_joined__lt=_day_start(today + timedelta(days=1)),
         ).count(),
     })
+
+    from learn.models import LabAttempt
+    lab_aggregate = LabAttempt.objects.filter(
+        organization=organization, is_scored=True,
+    ).aggregate(completions=Count('pk'), points=Sum('score'))
+    stats['lab_completions'] = lab_aggregate['completions'] or 0
+    stats['lab_points'] = lab_aggregate['points'] or 0
     data = {
         'scenarios': [],
         'recent_activity': [],
@@ -957,6 +980,15 @@ def _leaderboard_rows(organization, team, since=None):
         )
         .values_list('user_id', 'points')
     )
+    from learn.models import LabAttempt
+    lab_scores = LabAttempt.objects.filter(
+        user_id__in=[membership.user_id for membership in memberships],
+        organization=organization, is_scored=True,
+    )
+    if since is not None:
+        lab_scores = lab_scores.filter(completed_at__gte=since)
+    for user_id, points in lab_scores.values('user_id').annotate(points=Sum('score')).values_list('user_id', 'points'):
+        points_by_user[user_id] = points_by_user.get(user_id, 0) + (points or 0)
 
     entries = [
         {

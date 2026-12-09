@@ -1,12 +1,25 @@
 from functools import wraps
+import random
+import time
 
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.templatetags.static import static
+from django.utils import timezone
 
-from game.views import player_context
+from game.views import _participant_membership, player_context
 
-from .models import LearningModule, LearningPath
+from .models import (
+    EmailLab, EmailLabPathStep, EmailLabRedFlag, LabAttempt, LabFlagOutcome,
+    LearningModule, LearningPath, OrganizationEmailLabVisibility,
+)
+from .scoring import score_lab_attempt
 
 
 def _participant_page(view):
@@ -33,7 +46,8 @@ def _learning_context(request, active_tab):
 def paths(request):
     published_paths = list(
         LearningPath.objects.filter(is_published=True)
-        .annotate(lessons=Count('modules', filter=Q(modules__is_published=True)))
+        .annotate(lessons=Count('modules', filter=Q(modules__is_published=True), distinct=True))
+        .annotate(lab_lessons=Count('email_lab_steps', filter=Q(email_lab_steps__lab__is_active=True), distinct=True))
         .order_by('display_order', 'title')
     )
     path_data = [
@@ -48,6 +62,8 @@ def paths(request):
         }
         for item in published_paths
     ]
+    for item in published_paths:
+        item.lessons += item.lab_lessons
     context = _learning_context(request, 'paths')
     context.update({
         'paths': published_paths,
@@ -69,6 +85,7 @@ def modules(request):
     context.update({
         'modules': available_modules,
         'module_count': available_modules.count(),
+        'published_lab_count': _visible_labs(request.user).count(),
         'page_title': 'Learning modules',
     })
     return render(request, 'learn/modules.html', context)
@@ -78,10 +95,15 @@ def modules(request):
 def path_detail(request, slug):
     path = get_object_or_404(LearningPath, slug=slug, is_published=True)
     lessons = path.modules.filter(is_published=True)
+    visible_lab_ids = _visible_labs(request.user).values_list('pk', flat=True)
+    lab_steps = path.email_lab_steps.filter(
+        lab_id__in=visible_lab_ids,
+    ).select_related('lab').order_by('order')
     context = _learning_context(request, 'paths')
     context.update({
         'learning_path': path,
         'modules': lessons,
+        'lab_steps': lab_steps,
         'page_title': path.title,
     })
     return render(request, 'learn/path_detail.html', context)
@@ -97,8 +119,184 @@ def module_detail(request, path_slug, module_slug):
         is_published=True,
     )
     context = _learning_context(request, 'modules')
-    context.update({'module': module, 'page_title': module.title})
+    labs = _visible_labs(request.user).filter(learning_module=module).order_by('order', 'title')
+    context.update({'module': module, 'labs': labs, 'page_title': module.title})
     return render(request, 'learn/module_detail.html', context)
+
+
+def _visible_labs(user):
+    membership = _participant_membership(user)
+    labs = EmailLab.objects.filter(is_active=True).filter(
+        Q(organization__isnull=True) |
+        Q(organization=membership.organization if membership else None)
+    )
+    if membership:
+        hidden = OrganizationEmailLabVisibility.objects.filter(
+            organization=membership.organization, is_hidden=True,
+        ).values_list('lab_id', flat=True)
+        labs = labs.exclude(pk__in=hidden)
+    return labs.select_related('learning_module').prefetch_related('links', 'attachments')
+
+
+def _lab_unlock_state(user):
+    threshold = getattr(settings, 'PHISHING_LAB_UNLOCK_THRESHOLD', 15)
+    attempts = LabAttempt.objects.filter(user=user, is_scored=True)
+    easy = attempts.filter(lab__difficulty=EmailLab.Difficulty.EASY).count()
+    medium = attempts.filter(lab__difficulty=EmailLab.Difficulty.MEDIUM).count()
+    return threshold, easy >= threshold, medium >= threshold
+
+
+@_participant_page
+def labs(request):
+    context = _learning_context(request, 'modules')
+    threshold, medium_unlocked, hard_unlocked = _lab_unlock_state(request.user)
+    visible = _visible_labs(request.user)
+    active_difficulty = request.GET.get('difficulty', 'all')
+    if active_difficulty in EmailLab.Difficulty.values:
+        visible = visible.filter(difficulty=active_difficulty)
+    completed_ids = LabAttempt.objects.filter(user=request.user, is_scored=True).values_list('lab_id', flat=True)
+    context.update({
+        'labs': visible, 'lab_count': visible.count(), 'active_difficulty': active_difficulty,
+        'unlock_threshold': threshold, 'medium_unlocked': medium_unlocked,
+        'hard_unlocked': hard_unlocked, 'page_title': 'Email Safety Labs',
+        'unseen_count': visible.exclude(pk__in=completed_ids).count(),
+    })
+    return render(request, 'learn/labs.html', context)
+
+
+@_participant_page
+def random_lab(request):
+    difficulty = request.GET.get('difficulty', 'easy')
+    if difficulty not in EmailLab.Difficulty.values:
+        difficulty = 'easy'
+    threshold, medium_unlocked, hard_unlocked = _lab_unlock_state(request.user)
+    if difficulty == 'medium' and not medium_unlocked:
+        difficulty = 'easy'
+    if difficulty == 'hard' and not hard_unlocked:
+        difficulty = 'medium' if medium_unlocked else 'easy'
+    visible = _visible_labs(request.user).filter(difficulty=difficulty)
+    completed = LabAttempt.objects.filter(user=request.user, is_scored=True).values_list('lab_id', flat=True)
+    unseen = list(visible.exclude(pk__in=completed).values_list('slug', flat=True))
+    candidates = unseen or list(visible.values_list('slug', flat=True))
+    if not candidates:
+        return redirect('learn:labs')
+    return redirect('learn:lab-detail', slug=random.choice(candidates))
+
+
+@_participant_page
+def lab_detail(request, slug):
+    lab = get_object_or_404(_visible_labs(request.user), slug=slug)
+    threshold, medium_unlocked, hard_unlocked = _lab_unlock_state(request.user)
+    if (lab.difficulty == 'medium' and not medium_unlocked) or (lab.difficulty == 'hard' and not hard_unlocked):
+        return redirect('learn:labs')
+    attempt = LabAttempt.objects.filter(user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS).first()
+    if attempt is None:
+        membership = _participant_membership(request.user)
+        # A completed attempt can be retried, but only one result can ever earn points.
+        attempt = LabAttempt.objects.create(
+            user=request.user, lab=lab,
+            organization=membership.organization if membership else None,
+        )
+    public_lab = {
+        'title': lab.title, 'difficulty': lab.get_difficulty_display(),
+        'category': lab.category,
+        'sender_name': lab.sender_name, 'sender_email': lab.sender_email,
+        'reply_to': lab.reply_to, 'recipient': lab.recipient,
+        'subject': lab.subject, 'sent_at': lab.sent_at,
+        'body_html': f'<link rel="stylesheet" href="{static("css/email-labs-inbox.css")}"><main class="simulated-email">{lab.body_html}</main>',
+        'headers': {key: value for key, value in lab.header_summary.items() if key in {'spf','dkim','dmarc','return_path','received_chain'}},
+        'links': [{'display_text': link.display_text, 'real_url': link.real_url} for link in lab.links.all()],
+        'attachments': [{'name': attachment.name, 'file_type': attachment.file_type, 'size_label': attachment.size_label} for attachment in lab.attachments.all()],
+    }
+    context = _learning_context(request, 'modules')
+    context.update({
+        'lab': public_lab, 'attempt': attempt, 'lab_obj': lab,
+        'hint_count': attempt.hints_used, 'page_title': lab.title,
+        'flag_choices': EmailLabRedFlag.Element.choices,
+    })
+    return render(request, 'learn/lab_detail.html', context)
+
+
+@_participant_page
+def lab_hint(request, slug):
+    if request.method != 'POST':
+        return HttpResponseBadRequest()
+    lab = get_object_or_404(_visible_labs(request.user), slug=slug)
+    attempt = get_object_or_404(LabAttempt, user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS)
+    if attempt.hints_used >= 3:
+        return JsonResponse({'error': 'No more hints are available.'}, status=400)
+    hint = lab.hints[attempt.hints_used] if attempt.hints_used < len(lab.hints) else 'Pause and verify the message through a contact method you already trust.'
+    attempt.hints_used += 1
+    attempt.save(update_fields=['hints_used'])
+    return JsonResponse({'hint': hint, 'remaining': max(0, 3 - attempt.hints_used)})
+
+
+@_participant_page
+def lab_submit(request, slug):
+    if request.method != 'POST':
+        return HttpResponseBadRequest()
+    lab = get_object_or_404(_visible_labs(request.user), slug=slug)
+    limiter = f'lab-submit:{request.user.pk}:{lab.pk}'
+    count = cache.get(limiter, 0)
+    if count >= 12:
+        return HttpResponse('Please wait a moment before trying again.', status=429)
+    cache.set(limiter, count + 1, timeout=60)
+    attempt = get_object_or_404(LabAttempt, user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS)
+    verdict = request.POST.get('verdict', '')
+    selected = request.POST.getlist('flag')
+    allowed = {choice for choice, _ in EmailLabRedFlag.Element.choices}
+    if verdict not in {'phishing', 'legitimate'} or any(item not in allowed for item in selected):
+        return HttpResponseBadRequest('Invalid answer.')
+    elapsed = max(0, min(3600, int(time.time() - attempt.started_at.timestamp())))
+    score = score_lab_attempt(lab, verdict, selected, attempt.hints_used)
+    membership = _participant_membership(request.user)
+    try:
+        with transaction.atomic():
+            attempt.verdict = verdict
+            attempt.flags_selected = selected
+            attempt.flags_found = sorted(score.found_codes)
+            attempt.false_flags = sorted(score.false_elements)
+            attempt.score = score.total
+            attempt.time_taken = elapsed
+            attempt.status = LabAttempt.Status.COMPLETED
+            attempt.completed_at = timezone.now()
+            prior_scored = LabAttempt.objects.filter(user=request.user, lab=lab, is_scored=True).exists()
+            attempt.is_scored = not prior_scored
+            attempt.organization = membership.organization if membership else None
+            attempt.save()
+            for flag in lab.red_flags.all():
+                LabFlagOutcome.objects.update_or_create(
+                    attempt=attempt, red_flag=flag,
+                    defaults={'found': flag.element in selected},
+                )
+    except IntegrityError:
+        return HttpResponse('This lab attempt has already been submitted. Refresh to try it again.', status=409)
+    context = {
+        'lab': lab, 'attempt': attempt, 'score': score,
+        'red_flags': lab.red_flags.all(), 'correct': verdict == lab.correct_verdict,
+    }
+    if request.headers.get('HX-Request') == 'true':
+        return render(request, 'learn/_lab_feedback.html', context)
+    return redirect('learn:lab-result', attempt_id=attempt.pk)
+
+
+@_participant_page
+def lab_result(request, attempt_id):
+    attempt = get_object_or_404(
+        LabAttempt.objects.select_related('lab').prefetch_related('lab__red_flags'),
+        pk=attempt_id, user=request.user, status=LabAttempt.Status.COMPLETED,
+    )
+    from .scoring import LabScore
+    score = LabScore(
+        total=attempt.score, verdict_correct=attempt.verdict == attempt.lab.correct_verdict,
+        found_codes=frozenset(attempt.flags_found), missed_codes=frozenset(),
+        false_elements=frozenset(attempt.false_flags),
+    )
+    return render(request, 'learn/lab_result.html', {
+        'lab': attempt.lab, 'attempt': attempt, 'score': score,
+        'red_flags': attempt.lab.red_flags.all(), 'correct': score.correct_verdict,
+        'page_title': 'Lab feedback', **_learning_context(request, 'modules'),
+    })
 
 
 @_participant_page

@@ -283,6 +283,8 @@
       </section>
     </div>
 
+    {% if organization %}<section class="panel lab-analytics-panel" aria-labelledby="lab-analytics-title"><div class="panel-heading"><div><p class="eyebrow">Learning activity</p><h2 id="lab-analytics-title">Email Safety Labs</h2></div><span class="panel-count">{{ stats.lab_completions }} completion{{ stats.lab_completions|pluralize }}</span></div><p>Earned points from completed labs: <strong>{{ stats.lab_points }}</strong></p></section>{% endif %}
+
   </div>
 
   <section class="panel coming-soon-view" data-coming-soon-view aria-labelledby="coming-soon-heading" hidden>

@@ -1,0 +1,15 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<div class="module">
+  <p><a href="{% url 'admin:learn_emaillab_changelist' %}">← Back to Email Safety Labs</a></p>
+  <h1>Import email labs</h1>
+  <p>Upload a JSON array exported from Clickwise. Imports create administrator-managed drafts or active labs using only fictional reserved domains.</p>
+  {% if error %}<p class="errornote" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p><label for="id_file">JSON file (maximum 2 MB)</label></p>
+    <p><input id="id_file" type="file" name="file" accept="application/json,.json" required></p>
+    <button class="button default" type="submit">Import labs</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,11 +1,11 @@
 # Clickwise Progress
 
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 ## Current focus
 
-Two participant/admin shells and workspace-scoped participant, team, and
-league management. Participant Learn paths are currently presentation-only.
+Two participant/admin shells, workspace-scoped participant/team/league
+management, and server-backed Email Safety Labs in the participant Learn area.
 
 ## Completed
 
@@ -49,9 +49,8 @@ league management. Participant Learn paths are currently presentation-only.
   not loaded automatically, so no sample scenarios or users are added to the
   workspace without an explicit command.
 - Applied game migration `0004` to the local database.
-- Added a separate `learn` Django app with 12 mock learning paths, authenticated
-  participant-only routes, path and shared Coming Soon pages, and no models or
-  migrations.
+- Added Learning Path and Learning Module models and a migration, authenticated
+  participant-only routes, and admin tools for authoring and publishing content.
 - Added the shared participant top navigation for Home, Learn, Play, and League;
   the admin dashboard keeps its existing sidebar shell.
 - Built the responsive dark Learn page with path cards, accessible progress
@@ -62,14 +61,32 @@ league management. Participant Learn paths are currently presentation-only.
 - Fixed the Learn no-results panel so it remains hidden while cards match, and
   refined the participant practice home with readable dark-mode surfaces, a
   responsive team-code form, and a join-first empty-workspace state.
+- Added Email Safety Lab models for fictional email content, inert links,
+  attachment metadata, red flags, path steps, per-workspace visibility, and
+  replay-safe scored attempts.
+- Added 60 balanced fictional `.test`, `.example`, and `.invalid` lab scenarios
+  in an opt-in idempotent `load_phishing_labs` command. The fixture is not
+  loaded into the local development database.
+- Added a mobile-friendly participant lab list and sandboxed email player,
+  with inert URL reveal, verdict and flag selection, three server-issued hints,
+  feedback, missed-flag explanations, and a cleared-library state.
+- Added server-side scoring, hint deductions, one-time lab points, unseen-first
+  random selection, and configurable Easy-to-Medium-to-Hard unlock thresholds.
+- Integrated lab points into participant totals and workspace league rows;
+  added workspace lab completion and points totals to the dashboard.
+- Added lab creation, publishing, path/module assignment, sanitized preview,
+  answer-key access, draft duplication, JSON import/export, and read-only
+  attempt/missed-flag analytics in the Django admin.
+- Added security checks for fictional sender/recipient/link domains and
+  allow-list HTML sanitization. Self-hosted HTMX runs with eval and script-tag
+  processing disabled.
 
 ## Remaining
 
 - Admin scenario authoring, campaigns, and persisted reporting remain
   incomplete.
-- Learn content and Learn-page points/streak values are mock data. Learning
-  path models, lesson detail, modules, quizzes, and persisted progress are
-  intentionally deferred until the UI is approved.
+- Learning-module completion tracking, quizzes, and expanded learning content
+  remain incomplete.
 - The practice client currently awards one point per correct email. Flag-level
   detection choices and scoring are not implemented yet.
 - Password recovery is still a preview and does not send email.
@@ -77,14 +94,18 @@ league management. Participant Learn paths are currently presentation-only.
 
 ## Validation
 
-- All 40 Django project tests pass.
+- All 58 Django project tests pass.
 - Django system check passes; `makemigrations --check --dry-run` reports no
   model changes pending.
 - Migration `game.0004_scenario_content_and_user_unique_attempt` is applied to
   the local database.
+- Migration `learn.0002_emaillab_emaillabattachment_emaillablink_and_more` is
+  applied to the local database.
 - `git diff --check` reports no whitespace errors (only Git line-ending notices).
-- Learn routes check authentication, redirect staff to the admin dashboard,
-  render the 12 mock paths, and route placeholders and path detail links.
+- Learn routes check authentication and redirect staff to the admin dashboard.
+  Lab tests cover answer-key isolation, scoring/replay protection, URL
+  validation, tenant visibility, difficulty gates, unseen-first selection,
+  fixture balance/idempotency, and admin import/preview.
 - The Learn template contains no inline styles or event-handler attributes.
 - Responsive CSS defines 1, 2, 3, and 4-column layouts at the requested
   viewport breakpoints; browser-based screenshot checks were not available.
@@ -92,6 +113,8 @@ league management. Participant Learn paths are currently presentation-only.
 - `git diff --check` reports no whitespace errors.
 - No scenario fixture was loaded. To load the five practice emails into an
   existing workspace, run `python manage.py load_practice_scenarios <workspace-id>`.
+- The 60-lab fixture has not been loaded locally. Run
+  `python manage.py load_phishing_labs` only when ready to publish it.
 - League and points screens need a workspace with a team and assigned
   participants; regular participants can join using the team's join code.
 - Earlier progress recorded 9 passing authentication/configuration tests and

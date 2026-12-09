@@ -69,7 +69,7 @@
         <h3 title="{{ path.title }}">{{ path.title }}</h3>
         <p>{{ path.description }}</p>
         {% if path.progress is not None %}<div class="path-progress-wrap"><span>Progress</span><span>{{ path.progress }}%</span><progress class="path-progress" max="100" value="{{ path.progress }}" aria-label="{{ path.progress }} percent complete">{{ path.progress }}%</progress></div>{% endif %}
-        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} modules</span><span>{% lucide 'clock-3' %}{{ path.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
+        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} learning items</span><span>{% lucide 'clock-3' %}{{ path.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
       </div>
     </a>
     {% endfor %}

@@ -56,7 +56,7 @@ class AuthPageRouteTests(TestCase):
 
     def test_signup_and_login_use_stable_hero_messages(self):
         expected_copy = {
-            'signup': 'Create your Clickwise account',
+            'signup': 'Create your account',
             'login': 'Welcome back',
         }
         for route_name, copy in expected_copy.items():

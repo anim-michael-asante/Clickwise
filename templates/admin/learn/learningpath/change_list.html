@@ -8,10 +8,13 @@
     <div>
       <p class="eyebrow">CONTENT MANAGEMENT</p>
       <h2 id="library-heading">Learning library</h2>
-      <p>Create learning paths and organize their lessons into modules for participants.</p>
+      <p>Create learning paths, organize modules, and publish safe email labs for every player.</p>
     </div>
     <div class="library-admin-actions">
       <a class="library-button library-button-secondary" href="{% url 'admin:learn_learningmodule_add' %}">Add module</a>
+      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_add' %}">Create email lab</a>
+      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_changelist' %}">Manage labs</a>
+      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_import' %}">Import labs</a>
       <a class="library-button library-button-primary" href="{% url 'admin:learn_learningpath_add' %}"><span aria-hidden="true">+</span> New learning path</a>
     </div>
   </header>
@@ -21,11 +24,12 @@
     <article><span>All paths</span><strong>{{ library_path_count }}</strong></article>
     <article><span>Published paths</span><strong>{{ library_published_path_count }}</strong></article>
     <article><span>Modules</span><strong>{{ library_module_count }}</strong></article>
+    <article><span>Email labs</span><strong>{{ library_lab_count }}</strong></article>
   </section>
 
   <section class="library-list-panel" aria-labelledby="paths-heading">
     <div class="library-list-heading">
-      <div><h3 id="paths-heading">Learning paths</h3><p>Published paths and their modules are visible to all players.</p></div>
+      <div><h3 id="paths-heading">Learning paths</h3><p>Published paths, modules, and assigned labs are visible to all players.</p></div>
       <span class="library-result-count">{{ cl.result_count }} result{{ cl.result_count|pluralize }}</span>
     </div>
     <form class="library-search" method="get" role="search">
@@ -43,7 +47,7 @@
             <th scope="row"><a class="library-path-title" href="{% url 'admin:learn_learningpath_change' path.pk %}">{{ path.title }}</a><span class="library-path-description">{{ path.description|truncatechars:92 }}</span></th>
             <td>{{ path.category }}</td>
             <td><span class="library-difficulty library-difficulty--{{ path.difficulty }}">{{ path.get_difficulty_display }}</span></td>
-            <td><span class="library-module-count">{{ path.module_count }}</span><span class="library-module-subcount">{{ path.published_module_count }} published</span></td>
+            <td><span class="library-module-count">{{ path.module_count }}</span><span class="library-module-subcount">{{ path.published_module_count }} modules · {{ path.lab_step_count }} labs</span></td>
             <td>{% if path.is_published %}<span class="library-status library-status--published">Published</span>{% else %}<span class="library-status library-status--draft">Draft</span>{% endif %}</td>
             <td>{{ path.updated_at|date:'M j, Y' }}</td>
             <td><a class="library-edit-link" href="{% url 'admin:learn_learningpath_change' path.pk %}">Edit <span aria-hidden="true">→</span></a></td>

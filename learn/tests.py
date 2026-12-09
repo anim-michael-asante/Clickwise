@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from game.models import (
     Organization,
@@ -11,6 +14,8 @@ from game.models import (
     ScenarioCategory,
     TrainingRound,
 )
+from .models import EmailLab, EmailLabLink, EmailLabPathStep, EmailLabRedFlag, LabAttempt, LearningModule, LearningPath
+from .scoring import score_lab_attempt
 
 class LearningPathPageTests(TestCase):
     def test_anonymous_visitors_are_sent_to_login(self):
@@ -68,11 +73,23 @@ class LearningPathPageTests(TestCase):
             answer=Scenario.Kind.PHISHING,
             response_time_ms=500,
         )
+        lab = EmailLab.objects.create(
+            slug='header-score-lab', title='Header score lab', difficulty='easy',
+            is_phishing=True, category='Email safety', sender_name='Training Desk',
+            sender_email='desk@training.test', recipient='learner@participants.clickwise.test',
+            subject='Review this', body_html='<p>Fictional notice.</p>',
+            correct_verdict='phishing', explanation='Check the sender.',
+            safe_action='Verify independently.', is_active=True,
+        )
+        LabAttempt.objects.create(
+            user=user, lab=lab, organization=organization, status=LabAttempt.Status.COMPLETED,
+            verdict='phishing', score=4, is_scored=True, completed_at=timezone.now(),
+        )
         self.client.force_login(user)
 
         response = self.client.get(reverse('learn:paths'))
 
-        self.assertContains(response, 'aria-label="1 points"')
+        self.assertContains(response, 'aria-label="5 points"')
         self.assertContains(response, 'aria-label="1 day streak"')
 
     def test_staff_users_are_redirected_to_admin_dashboard(self):
@@ -87,8 +104,188 @@ class LearningPathPageTests(TestCase):
         user = get_user_model().objects.create_user(username='path_reader', password='test-only-password')
         self.client.force_login(user)
         detail = self.client.get(reverse('learn:path-detail', args=['phishing-101']))
-        placeholder = self.client.get(reverse('learn:coming-soon', args=['modules']))
+        modules = self.client.get(reverse('learn:coming-soon', args=['modules']))
         missing = self.client.get(reverse('learn:path-detail', args=['unknown-path']))
         self.assertEqual(detail.status_code, 404)
-        self.assertContains(placeholder, 'Modules is coming soon')
+        self.assertRedirects(modules, reverse('learn:modules'))
         self.assertEqual(missing.status_code, 404)
+
+
+class EmailLabTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='lab_learner', password='test-only-password',
+        )
+        self.client.force_login(self.user)
+
+    def make_lab(self, slug='safe-inbox', **overrides):
+        values = {
+            'slug': slug, 'title': 'A fictional inbox message', 'difficulty': 'easy',
+            'is_phishing': True, 'category': 'Email safety',
+            'sender_name': 'Training Desk', 'sender_email': 'desk@training.test',
+            'recipient': 'learner@participants.clickwise.test', 'subject': 'Please review',
+            'body_html': '<p>Review this <a href="https://portal.test/login">message</a></p>',
+            'header_summary': {'spf': 'pass', 'dkim': 'pass', 'dmarc': 'fail'},
+            'hints': ['Check the sender domain.'], 'correct_verdict': 'phishing',
+            'explanation': 'The sender uses an unexpected domain.',
+            'safe_action': 'Contact the sender using a known channel.', 'is_active': True,
+            'points_value': 10,
+        }
+        values.update(overrides)
+        return EmailLab.objects.create(**values)
+
+    def test_lab_player_does_not_receive_answer_key_and_email_html_is_sanitized(self):
+        lab = self.make_lab(body_html='<p onclick="run()">Hello <script>run()</script><a href="https://portal.test">Review</a></p>')
+        EmailLabLink.objects.create(lab=lab, display_text='Review', real_url='https://portal.test/login')
+        response = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
+        body = response.content.decode()
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'is_phishing')
+        self.assertNotContains(response, 'correct_verdict')
+        self.assertNotContains(response, 'unexpected domain')
+        self.assertNotContains(response, 'onclick')
+        self.assertNotContains(response, '<script>run()</script>')
+        self.assertIn('sandbox="allow-same-origin"', body)
+        self.assertNotIn('<a href=', lab.body_html)
+        self.assertNotIn('<script', lab.body_html)
+
+    def test_lab_list_and_path_module_show_published_admin_content(self):
+        path = LearningPath.objects.create(
+            title='Email awareness', slug='email-awareness', description='Learn to inspect email safely.',
+            is_published=True,
+        )
+        module = LearningModule.objects.create(
+            path=path, title='Spot sender mismatches', slug='spot-sender-mismatches',
+            content='Review the sender details.', is_published=True,
+        )
+        lab = self.make_lab('path-lab', learning_module=module)
+        EmailLabPathStep.objects.create(path=path, lab=lab, order=1)
+        self.assertContains(self.client.get(reverse('learn:labs')), lab.title)
+        self.assertContains(self.client.get(reverse('learn:path-detail', args=[path.slug])), lab.title)
+        response = self.client.get(reverse('learn:module-detail', args=[path.slug, module.slug]))
+        self.assertContains(response, 'Review the sender details.')
+        self.assertContains(response, lab.title)
+
+    def test_link_persistence_rejects_non_reserved_domains(self):
+        lab = self.make_lab()
+        link = EmailLabLink(lab=lab, display_text='unsafe', real_url='https://example.com/path')
+        with self.assertRaises(ValidationError):
+            link.save()
+
+    def test_scoring_uses_server_answer_key_and_hints_reduce_points(self):
+        lab = self.make_lab()
+        EmailLabRedFlag.objects.create(lab=lab, code='sender-domain', label='Sender domain', element='sender', explanation='Domain mismatch.')
+        result = score_lab_attempt(lab, 'phishing', ['sender'], 1)
+        self.assertTrue(result.verdict_correct)
+        self.assertEqual(result.total, 10)
+        self.assertEqual(result.found_codes, frozenset({'sender-domain'}))
+        wrong = score_lab_attempt(lab, 'legitimate', ['sender'], 0)
+        self.assertFalse(wrong.verdict_correct)
+        self.assertEqual(wrong.total, 2)
+
+    def test_answer_is_scored_once_and_feedback_shows_missed_flags(self):
+        lab = self.make_lab()
+        EmailLabRedFlag.objects.create(lab=lab, code='sender-domain', label='Sender domain', element='sender', explanation='Domain mismatch.')
+        response = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
+        attempt = response.context['attempt']
+        response = self.client.post(reverse('learn:lab-submit', args=[lab.slug]), {
+            'verdict': 'phishing', 'flag': [],
+        }, HTTP_HX_REQUEST='true')
+        self.assertContains(response, 'Domain mismatch.')
+        attempt.refresh_from_db()
+        self.assertTrue(attempt.is_scored)
+        earned = attempt.score
+        response = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
+        retry = response.context['attempt']
+        self.client.post(reverse('learn:lab-submit', args=[lab.slug]), {'verdict': 'phishing'})
+        retry.refresh_from_db()
+        self.assertFalse(retry.is_scored)
+        self.assertEqual(LabAttempt.objects.filter(user=self.user, lab=lab, is_scored=True).count(), 1)
+        self.assertEqual(earned, 10)
+
+    def test_random_lab_chooses_an_unseen_lab_first(self):
+        done = self.make_lab('seen-lab')
+        next_lab = self.make_lab('unseen-lab')
+        LabAttempt.objects.create(
+            user=self.user, lab=done, status=LabAttempt.Status.COMPLETED,
+            verdict='phishing', is_scored=True, completed_at=timezone.now(), score=10,
+        )
+        response = self.client.get(reverse('learn:random-lab'))
+        self.assertRedirects(response, reverse('learn:lab-detail', args=[next_lab.slug]))
+
+    @override_settings(PHISHING_LAB_UNLOCK_THRESHOLD=1)
+    def test_difficulty_gate_is_enforced_by_the_view(self):
+        medium = self.make_lab('medium-lab', difficulty='medium', is_phishing=False, correct_verdict='legitimate')
+        self.assertEqual(self.client.get(reverse('learn:lab-detail', args=[medium.slug])).status_code, 302)
+        easy = self.make_lab('easy-lab')
+        LabAttempt.objects.create(
+            user=self.user, lab=easy, status=LabAttempt.Status.COMPLETED,
+            verdict='phishing', is_scored=True, completed_at=timezone.now(), score=10,
+        )
+        self.assertEqual(self.client.get(reverse('learn:lab-detail', args=[medium.slug])).status_code, 200)
+
+    def test_organization_visibility_hides_labs_from_other_workspaces(self):
+        first = Organization.objects.create(name='First lab workspace', plan=Plan.objects.get(code='free'))
+        second = Organization.objects.create(name='Second lab workspace', plan=Plan.objects.get(code='free'))
+        OrganizationMembership.objects.create(organization=first, user=self.user, role=OrganizationMembership.Role.PARTICIPANT)
+        tenant_lab = self.make_lab('tenant-only-lab', organization=second, is_builtin=False)
+        self.assertEqual(self.client.get(reverse('learn:lab-detail', args=[tenant_lab.slug])).status_code, 404)
+
+    def test_admin_can_import_fictional_labs_and_preview_the_answer_key(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        import json
+        staff = get_user_model().objects.create_superuser('lab_admin', 'admin@clickwise.test', 'test-only-password')
+        self.client.force_login(staff)
+        row = {
+            'slug': 'admin-imported-lab', 'title': 'Imported safe lab', 'difficulty': 'easy',
+            'is_phishing': False, 'category': 'Email safety', 'technique_tags': [],
+            'sender_name': 'Library', 'sender_email': 'library@community.test',
+            'reply_to': '', 'recipient': 'learner@participants.clickwise.test',
+            'subject': 'Opening hours', 'body_html': '<p>Library update.</p>',
+            'header_summary': {}, 'hints': [], 'correct_verdict': 'legitimate',
+            'explanation': 'This is a routine notice.', 'safe_action': 'Check the notice details.',
+            'mitre_attack': '', 'points_value': 10, 'estimated_time': 2,
+            'is_active': True, 'is_builtin': True, 'organization': None,
+            'learning_module': None, 'order': 1, 'links': [], 'attachments': [], 'red_flags': [],
+        }
+        upload = SimpleUploadedFile('labs.json', json.dumps([row]).encode(), content_type='application/json')
+        response = self.client.post(reverse('admin:learn_emaillab_import'), {'file': upload})
+        self.assertEqual(response.status_code, 302)
+        lab = EmailLab.objects.get(slug=row['slug'])
+        self.assertFalse(lab.is_builtin)
+        preview = self.client.get(reverse('admin:learn_emaillab_preview', args=[lab.pk]))
+        self.assertContains(preview, 'This is a routine notice.')
+
+        from django.contrib import admin
+        from learn.admin import EmailLabAdmin
+        request = RequestFactory().post('/admin/learn/emaillab/')
+        request.user = staff
+        exported = EmailLabAdmin(EmailLab, admin.site).export_selected_json(
+            request, EmailLab.objects.filter(pk=lab.pk),
+        )
+        exported_rows = json.loads(exported.content)
+        self.assertEqual(exported_rows[0]['slug'], lab.slug)
+        self.assertIsNone(exported_rows[0]['organization'])
+
+    def test_learning_path_admin_ui_exposes_lab_management(self):
+        staff = get_user_model().objects.create_superuser('library_admin', 'library@clickwise.test', 'test-only-password')
+        self.client.force_login(staff)
+        response = self.client.get(reverse('admin:learn_learningpath_changelist'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Create email lab')
+        self.assertContains(response, 'Import labs')
+
+    def test_admin_preview_is_staff_only(self):
+        lab = self.make_lab()
+        response = self.client.get(reverse('admin:learn_emaillab_preview', args=[lab.pk]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_seed_command_is_idempotent_and_loads_sixty_balanced_labs(self):
+        call_command('load_phishing_labs', verbosity=0)
+        call_command('load_phishing_labs', verbosity=0)
+        self.assertEqual(EmailLab.objects.filter(is_builtin=True).count(), 60)
+        for difficulty in EmailLab.Difficulty.values:
+            group = EmailLab.objects.filter(is_builtin=True, difficulty=difficulty)
+            self.assertEqual(group.count(), 20)
+            self.assertEqual(group.filter(is_phishing=True).count(), 15)
+            self.assertEqual(group.filter(is_phishing=False).count(), 5)

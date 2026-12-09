@@ -1,5 +1,6 @@
 {% extends 'learn/base_participant.html' %}
-{% load lucide %}
+{% load static lucide %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}">{% endblock %}
 {% block participant_content %}
 <article class="learn-detail module-detail" aria-labelledby="detail-title">
   <a class="detail-back" href="{% url 'learn:path-detail' module.path.slug %}">{% lucide 'arrow-left' %}<span>{{ module.path.title }}</span></a>
@@ -7,6 +8,7 @@
   <h1 id="detail-title">{{ module.title }}</h1>
   {% if module.summary %}<p class="learn-detail-intro">{{ module.summary }}</p>{% endif %}
   <div class="module-content">{{ module.content|linebreaks }}</div>
+  {% if labs %}<section class="module-labs" aria-labelledby="module-labs-heading"><p class="section-kicker">PRACTICE WHAT YOU LEARNED</p><h2 id="module-labs-heading">Email labs</h2><div class="module-lab-list">{% for lab in labs %}<a class="module-lab-row" href="{% url 'learn:lab-detail' lab.slug %}"><span><strong>{{ lab.title }}</strong><small>{{ lab.category }}</small></span><span class="lab-difficulty lab-difficulty--{{ lab.difficulty }}">{{ lab.get_difficulty_display }}</span></a>{% endfor %}</div></section>{% endif %}
   <div class="module-detail-actions"><a class="primary-link" href="{% url 'learn:path-detail' module.path.slug %}">{% lucide 'arrow-left' %}<span>Back to path</span></a><a class="continue-link" href="{% url 'learn:modules' %}"><span>All modules</span></a></div>
 </article>
 {% endblock %}

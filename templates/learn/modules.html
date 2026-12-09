@@ -1,5 +1,6 @@
 {% extends 'learn/base_participant.html' %}
-{% load lucide %}
+{% load static lucide %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}">{% endblock %}
 {% block participant_content %}
 <section class="learn-hero learn-hero--compact" aria-labelledby="learn-title">
   <div class="hero-copy">
@@ -14,6 +15,7 @@
 
 <section class="paths-section" aria-labelledby="modules-heading">
   <div class="section-heading"><div><p class="section-kicker">LEARN STEP BY STEP</p><h2 id="modules-heading">Learning Modules</h2><p>Choose a lesson to build practical skills at your own pace.</p></div><span class="section-count">{{ module_count }} modules</span></div>
+  {% if published_lab_count %}<a class="published-labs-strip" href="{% url 'learn:labs' %}"><span><strong>Email Safety Labs</strong><small>Practice sender checks, URLs, attachments and suspicious-message tactics.</small></span><span>{{ published_lab_count }} labs <span aria-hidden="true">→</span></span></a>{% endif %}
   {% if modules %}
   <div class="path-grid module-grid" aria-label="Published learning modules">
     {% for module in modules %}

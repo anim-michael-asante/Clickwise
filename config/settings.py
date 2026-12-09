@@ -241,6 +241,13 @@ SECURE_CSP = {
     'style-src': ["'self'", 'https://fonts.googleapis.com'],
 }
 
+try:
+    PHISHING_LAB_UNLOCK_THRESHOLD = int(os.environ.get('PHISHING_LAB_UNLOCK_THRESHOLD', '15'))
+except ValueError as exc:
+    raise ImproperlyConfigured('PHISHING_LAB_UNLOCK_THRESHOLD must be an integer from 1 to 20.') from exc
+if not 1 <= PHISHING_LAB_UNLOCK_THRESHOLD <= 20:
+    raise ImproperlyConfigured('PHISHING_LAB_UNLOCK_THRESHOLD must be from 1 to 20.')
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
