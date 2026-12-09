@@ -1,0 +1,8 @@
+{% load lucide %}
+<nav class="learn-tabs" aria-label="Learning categories">
+  <a href="{% url 'learn:paths' %}"{% if active_learn_tab == 'paths' %} aria-current="page"{% endif %}>{% lucide 'map' %}<span>Paths</span></a>
+  <a href="{% url 'learn:modules' %}"{% if active_learn_tab == 'modules' %} aria-current="page"{% endif %}>{% lucide 'layers-3' %}<span>Modules</span></a>
+  <a href="{% url 'learn:coming-soon' 'quizzes' %}">{% lucide 'circle-help' %}<span>Quizzes</span><span class="soon-badge">Soon</span></a>
+  <a href="{% url 'learn:coming-soon' 'red-flag-glossary' %}">{% lucide 'flag-triangle-right' %}<span class="tab-label-full">Red-flag glossary</span><span class="tab-label-compact">Red flags</span><span class="soon-badge">Soon</span></a>
+  <a href="{% url 'learn:coming-soon' 'ghana-scams' %}">{% lucide 'map-pin' %}<span class="tab-label-full">Ghana scams</span><span class="tab-label-compact">Ghana scams</span><span class="soon-badge">Soon</span></a>
+</nav>

@@ -1,0 +1,33 @@
+{% extends 'learn/base_participant.html' %}
+{% load lucide %}
+{% block participant_content %}
+<section class="learn-hero learn-hero--compact" aria-labelledby="learn-title">
+  <div class="hero-copy">
+    <div class="hero-eyebrow"><p class="section-kicker">CLICKWISE LEARNING</p></div>
+    <h1 id="learn-title">Explore Learning Modules</h1>
+    <p class="hero-description">Browse focused lessons, build practical skills, and continue learning at your own pace.</p>
+    <div class="hero-summary"><div class="hero-stats" aria-label="Published modules"><div><strong>{{ module_count }}</strong><span>Published modules</span></div></div></div>
+  </div>
+</section>
+
+{% include 'learn/_tabs.html' %}
+
+<section class="paths-section" aria-labelledby="modules-heading">
+  <div class="section-heading"><div><p class="section-kicker">LEARN STEP BY STEP</p><h2 id="modules-heading">Learning Modules</h2><p>Choose a lesson to build practical skills at your own pace.</p></div><span class="section-count">{{ module_count }} modules</span></div>
+  {% if modules %}
+  <div class="path-grid module-grid" aria-label="Published learning modules">
+    {% for module in modules %}
+    <a class="path-card module-card" href="{% url 'learn:module-detail' module.path.slug module.slug %}">
+      <div class="path-art path-art--{{ module.path.difficulty }}"><span class="path-category">{{ module.path.category }}</span>{% lucide 'book-open-check' 'path-icon' %}</div>
+      <div class="path-card-content"><div class="path-card-heading"><span class="difficulty difficulty--{{ module.path.difficulty }}">{{ module.path.get_difficulty_display }}</span><span class="module-parent">{{ module.path.title }}</span></div>
+        <h3 title="{{ module.title }}">{{ module.title }}</h3><p>{{ module.summary|default:module.path.description }}</p>
+        <div class="path-meta"><span>{% lucide 'clock-3' %}{{ module.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="no-results library-empty" role="status">{% lucide 'book-open-check' 'no-results-icon' %}<h3>No modules published yet</h3><p>Modules will appear here after an admin adds them to a learning path and publishes them.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

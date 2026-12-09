@@ -34,13 +34,7 @@
   </div>
 </section>
 
-<nav class="learn-tabs" aria-label="Learning categories" role="tablist" data-learn-tabs>
-  <a href="{% url 'learn:paths' %}" aria-current="page" aria-selected="true" role="tab" tabindex="0">{% lucide 'map' %}<span>Paths</span></a>
-  <a href="{% url 'learn:coming-soon' 'modules' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'layers-3' %}<span>Modules</span><span class="soon-badge">Soon</span></a>
-  <a href="{% url 'learn:coming-soon' 'quizzes' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'circle-help' %}<span>Quizzes</span><span class="soon-badge">Soon</span></a>
-  <a href="{% url 'learn:coming-soon' 'red-flag-glossary' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'flag-triangle-right' %}<span class="tab-label-full">Red-flag glossary</span><span class="tab-label-compact">Red flags</span><span class="soon-badge">Soon</span></a>
-  <a href="{% url 'learn:coming-soon' 'ghana-scams' %}" aria-selected="false" role="tab" tabindex="-1">{% lucide 'map-pin' %}<span class="tab-label-full">Ghana scams</span><span class="tab-label-compact">Ghana scams</span><span class="soon-badge">Soon</span></a>
-</nav>
+{% include 'learn/_tabs.html' %}
 
 <section class="paths-section" aria-labelledby="paths-heading">
   <div class="section-heading">
@@ -65,18 +59,17 @@
   {% if paths %}
   <div class="path-grid" data-path-grid aria-label="Learning paths">
     {% for path in paths %}
-    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.difficulty }}, {{ path.lessons }} lessons, {{ path.minutes }} minutes{% if path.progress is not None %}, {{ path.progress }} percent complete{% endif %}" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.difficulty|lower }}" data-status="{{ path.status }}">
+    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} lessons, {{ path.estimated_minutes }} minutes" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.get_difficulty_display|lower }}" data-status="not-started">
       <div class="path-art path-art--{{ path.difficulty|lower }}">
         <span class="path-category">{{ path.category }}</span>
-        {% lucide path.icon 'path-icon' %}
-        {% if path.is_new %}<span class="new-badge">New</span>{% endif %}
+        {% lucide 'book-open-check' 'path-icon' %}
       </div>
       <div class="path-card-content">
         <div class="path-card-heading"><span class="difficulty difficulty--{{ path.difficulty|lower }}">{{ path.difficulty }}</span>{% if path.slug == 'phishing-101' and not has_progress %}<span class="start-here">Start here</span>{% endif %}</div>
         <h3 title="{{ path.title }}">{{ path.title }}</h3>
         <p>{{ path.description }}</p>
         {% if path.progress is not None %}<div class="path-progress-wrap"><span>Progress</span><span>{{ path.progress }}%</span><progress class="path-progress" max="100" value="{{ path.progress }}" aria-label="{{ path.progress }} percent complete">{{ path.progress }}%</progress></div>{% endif %}
-        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} lessons</span><span>{% lucide 'clock-3' %}{{ path.minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
+        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} modules</span><span>{% lucide 'clock-3' %}{{ path.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
       </div>
     </a>
     {% endfor %}
@@ -91,5 +84,5 @@
 </section>
 <button class="back-to-top" type="button" aria-label="Back to top" data-back-to-top hidden>{% lucide 'arrow-up' %}</button>
 
-{{ paths|json_script:"learning-path-data" }}
+{{ path_browser_data|json_script:"learning-path-data" }}
 {% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'learn/base_participant.html' %}
+{% load lucide %}
+{% block participant_content %}
+<article class="learn-detail module-detail" aria-labelledby="detail-title">
+  <a class="detail-back" href="{% url 'learn:path-detail' module.path.slug %}">{% lucide 'arrow-left' %}<span>{{ module.path.title }}</span></a>
+  <p class="section-kicker">{{ module.path.category }} · {{ module.path.title }}</p>
+  <h1 id="detail-title">{{ module.title }}</h1>
+  {% if module.summary %}<p class="learn-detail-intro">{{ module.summary }}</p>{% endif %}
+  <div class="module-content">{{ module.content|linebreaks }}</div>
+  <div class="module-detail-actions"><a class="primary-link" href="{% url 'learn:path-detail' module.path.slug %}">{% lucide 'arrow-left' %}<span>Back to path</span></a><a class="continue-link" href="{% url 'learn:modules' %}"><span>All modules</span></a></div>
+</article>
+{% endblock %}

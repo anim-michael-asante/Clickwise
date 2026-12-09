@@ -1,0 +1,15 @@
+{% extends 'learn/base_participant.html' %}
+{% load lucide %}
+{% block participant_content %}
+<section class="learn-detail" aria-labelledby="detail-title">
+  <a class="detail-back" href="{% url 'learn:paths' %}">{% lucide 'arrow-left' %}<span>All learning paths</span></a>
+  <p class="section-kicker">{{ learning_path.category }}</p>
+  <span class="difficulty difficulty--{{ learning_path.difficulty }}">{{ learning_path.get_difficulty_display }}</span>
+  <h1 id="detail-title">{{ learning_path.title }}</h1>
+  <p class="learn-detail-intro">{{ learning_path.description }}</p>
+  <h2>Modules in this path</h2>
+  {% if modules %}<ol class="learning-module-list">
+    {% for module in modules %}<li><a href="{% url 'learn:module-detail' learning_path.slug module.slug %}"><span class="module-list-number">{{ forloop.counter }}</span><span class="module-list-copy"><strong>{{ module.title }}</strong><span>{% if module.summary %}{{ module.summary }}{% else %}{{ module.estimated_minutes }} min{% endif %}</span></span>{% lucide 'chevron-right' %}</a></li>{% endfor %}
+  </ol>{% else %}<p class="learn-detail-empty">New modules for this path will appear here when published.</p>{% endif %}
+</section>
+{% endblock %}

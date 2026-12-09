@@ -1169,6 +1169,8 @@ def section(request, slug):
     if slug == 'participants':
         organization, _, _ = _dashboard_context(request.user)
         return _participants_page(request, organization)
+    if slug == 'library':
+        return redirect('admin:learn_learningpath_changelist')
     title, description = SECTION_DETAILS.get(slug, ('Coming soon', 'This Clickwise section is not available yet.'))
     return render(request, 'game/section.html', {
         'active_section': slug,
