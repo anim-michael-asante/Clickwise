@@ -682,8 +682,13 @@ input:focus-visible {
   display: inline-flex;
   width: fit-content;
   align-items: center;
+  padding: 9px 12px;
+  border: 1px solid rgb(220 231 239 / 0.9);
+  border-radius: 10px;
+  background: #FFFFFF;
   color: white;
   text-decoration: none;
+  box-shadow: 0 4px 14px rgb(20 27 43 / 0.1);
 }
 
 .login-hero-brand:hover {
@@ -692,7 +697,16 @@ input:focus-visible {
 
 .login-hero-brand .brand-wordmark,
 .login-hero-brand .brand-wordmark-accent {
-  color: white;
+  font-size: 22px;
+  letter-spacing: -0.06em;
+}
+
+.login-hero-brand .brand-wordmark {
+  color: #067BC2;
+}
+
+.login-hero-brand .brand-wordmark-accent {
+  color: #31592A;
 }
 
 .hero-message {
@@ -962,6 +976,15 @@ input:focus-visible {
   .signup-layout .login-hero-brand {
     position: relative;
     z-index: 1;
+    padding: 8px 10px;
+    border-radius: 9px;
+  }
+
+  .login-layout .login-hero-brand .brand-wordmark,
+  .signup-layout .login-hero-brand .brand-wordmark,
+  .login-layout .login-hero-brand .brand-wordmark-accent,
+  .signup-layout .login-hero-brand .brand-wordmark-accent {
+    font-size: 20px;
   }
 
   .login-layout .hero-message,
