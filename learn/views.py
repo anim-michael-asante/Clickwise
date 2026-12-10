@@ -88,14 +88,81 @@ def path_detail(request, slug):
     path = get_object_or_404(LearningPath, slug=slug, is_published=True)
     lessons = path.modules.filter(is_published=True)
     visible_lab_ids = _visible_labs(request.user).values_list('pk', flat=True)
-    lab_steps = path.email_lab_steps.filter(
+    lab_steps = list(path.email_lab_steps.filter(
         lab_id__in=visible_lab_ids,
-    ).select_related('lab').order_by('order')
+    ).select_related('lab').order_by('order'))
+
+    lab_ids = [step.lab_id for step in lab_steps]
+    attempts = LabAttempt.objects.filter(user=request.user, lab_id__in=lab_ids).only(
+        'lab_id', 'status', 'score', 'is_scored', 'completed_at',
+    ).order_by('-is_scored', '-completed_at', '-started_at')
+    attempt_by_lab = {}
+    for attempt in attempts:
+        attempt_by_lab.setdefault(attempt.lab_id, attempt)
+
+    threshold, medium_unlocked, hard_unlocked = _lab_unlock_state(request.user)
+    section_specs = (
+        (EmailLab.Difficulty.EASY, 'Easy', True),
+        (EmailLab.Difficulty.MEDIUM, 'Medium', medium_unlocked),
+        (EmailLab.Difficulty.HARD, 'Hard', hard_unlocked),
+    )
+    sections = []
+    next_lab = None
+    completed_count = 0
+    earned_points = 0
+    for difficulty, label, unlocked in section_specs:
+        section_steps = [step for step in lab_steps if step.lab.difficulty == difficulty]
+        section_completed = 0
+        section_labs = []
+        if unlocked:
+            for step in section_steps:
+                attempt = attempt_by_lab.get(step.lab_id)
+                completed = bool(attempt and attempt.is_scored)
+                in_progress = bool(attempt and attempt.status == LabAttempt.Status.IN_PROGRESS)
+                if completed:
+                    section_completed += 1
+                    completed_count += 1
+                    earned_points += attempt.score
+                elif next_lab is None:
+                    next_lab = step.lab
+                section_labs.append({
+                    'step': step,
+                    'status': 'completed' if completed else 'in-progress' if in_progress else 'not-started',
+                    'attempt': attempt,
+                    'category': step.lab.category if completed else '',
+                })
+        sections.append({
+            'key': difficulty,
+            'label': label,
+            'labs': section_labs,
+            'count': len(section_steps),
+            'completed': section_completed,
+            'unlocked': unlocked,
+            'locked': bool(section_steps and not unlocked),
+            'open': False,
+        })
+
+    total_labs = len(lab_steps)
+    active_section = next_lab.difficulty if next_lab else next(
+        (section['key'] for section in reversed(sections) if section['unlocked'] and section['count']),
+        None,
+    )
+    for section in sections:
+        section['open'] = section['key'] == active_section
+    progress_percent = round(completed_count * 100 / total_labs) if total_labs else 0
+    all_complete = bool(total_labs and completed_count == total_labs)
     context = _learning_context(request, 'paths')
     context.update({
         'learning_path': path,
         'modules': lessons,
-        'lab_steps': lab_steps,
+        'lab_count': total_labs,
+        'lab_sections': sections,
+        'completed_lab_count': completed_count,
+        'earned_lab_points': earned_points,
+        'progress_percent': progress_percent,
+        'all_labs_complete': all_complete,
+        'next_lab': next_lab,
+        'unlock_threshold': threshold,
         'page_title': path.title,
     })
     return render(request, 'learn/path_detail.html', context)

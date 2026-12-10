@@ -358,10 +358,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 ## Known Limitations
 
-- Campaign lifecycle, report export, and learner path/module completion
-  tracking are not implemented. Learning paths, modules, email labs, attempts,
-  scoring, and lab-level feedback are persisted; path-level progress must not be
-  displayed as if it were tracked.
+- Campaign lifecycle, report export, and learner path/module completion records
+  are not implemented. Learning-path progress on the detail page is calculated
+  from scored lab attempts and visible path steps; it is not a separately
+  persisted completion record.
 - The admin dashboard supports workspace, participant, and team management but
   does not yet include workspace switching or scenario-authoring screens. No
   sample organizations or training records are seeded; an administrator must
@@ -393,6 +393,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
   participant's organization, less labs hidden for that organization. The
   correct verdict and explanation are rendered only after an answer is
   submitted. Answer correctness and scores are calculated server-side.
+- Learning-path detail groups labs by difficulty and derives per-user lab
+  completion, earned points, section counts, and the next unfinished unlocked
+  lab from `LabAttempt` records. Locked lab titles and categories are omitted
+  from the rendered page; the server-side lab view enforces difficulty unlocks.
 - Search and difficulty filters combine in the browser. Their data is
   emitted with Django's `json_script` filter; user-facing text remains
   autoescaped and the JavaScript uses `textContent`. The page has no inline
@@ -402,9 +406,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
   glossary, and Ghana scams tabs are placeholders; profile/settings and footer
   links currently use the shared Coming Soon page.
 - Participant navigation points and streak are calculated from the signed-in
-  user's saved activity. Learning-path/module completion progress is not
-  persisted yet and must remain hidden. Email labs implement easy/medium/hard
-  unlock thresholds and avoid awarding points more than once per lab.
+  user's saved activity. Path detail calculates progress from the user's scored
+  attempts; no separate path or module completion record is persisted. Email
+  labs implement easy/medium/hard unlock thresholds and avoid awarding points
+  more than once per lab.
 - The shared participant stylesheet applies an explicit dark surface and
   readable text colors to practice screens, styles the team-code form, and
   honors `hidden` for the Learn no-results panel so it appears only when the

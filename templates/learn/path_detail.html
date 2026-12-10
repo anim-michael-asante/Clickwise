@@ -2,16 +2,91 @@
 {% load static lucide %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}">{% endblock %}
 {% block participant_content %}
-<section class="learn-detail" aria-labelledby="detail-title">
+<article class="learn-detail path-detail" aria-labelledby="detail-title">
   <a class="detail-back" href="{% url 'learn:paths' %}">{% lucide 'arrow-left' %}<span>All learning paths</span></a>
-  <p class="section-kicker">{{ learning_path.category }}</p>
-  <span class="difficulty difficulty--{{ learning_path.difficulty }}">{{ learning_path.get_difficulty_display }}</span>
-  <h1 id="detail-title">{{ learning_path.title }}</h1>
-  <p class="learn-detail-intro">{{ learning_path.description }}</p>
-  <h2>Modules in this path</h2>
-  {% if modules %}<ol class="learning-module-list">
-    {% for module in modules %}<li><a href="{% url 'learn:module-detail' learning_path.slug module.slug %}"><span class="module-list-number">{{ forloop.counter }}</span><span class="module-list-copy"><strong>{{ module.title }}</strong><span>{% if module.summary %}{{ module.summary }}{% else %}{{ module.estimated_minutes }} min{% endif %}</span></span>{% lucide 'chevron-right' %}</a></li>{% endfor %}
-  </ol>{% else %}<p class="learn-detail-empty">New modules for this path will appear here when published.</p>{% endif %}
-  {% if lab_steps %}<h2>Practice labs</h2><ol class="learning-module-list">{% for step in lab_steps %}<li><a href="{% url 'learn:lab-detail' step.lab.slug %}"><span class="module-list-number">{{ forloop.counter }}</span><span class="module-list-copy"><strong>{{ step.lab.title }}</strong><span>{{ step.lab.get_difficulty_display }} · {{ step.lab.category }}</span></span>{% lucide 'chevron-right' %}</a></li>{% endfor %}</ol>{% endif %}
-</section>
+
+  <header class="path-detail-header">
+    <div class="path-detail-copy">
+      <p class="section-kicker">{{ learning_path.category }}</p>
+      <span class="difficulty difficulty--{{ learning_path.difficulty }}">{{ learning_path.get_difficulty_display }}</span>
+      <h1 id="detail-title">{{ learning_path.title }}</h1>
+      <p class="learn-detail-intro">{{ learning_path.description }}</p>
+    </div>
+    <div class="path-detail-stats" aria-label="Path summary">
+      <div><strong>{{ lab_count }}</strong><span>practice labs</span></div>
+      <div><strong>{{ learning_path.estimated_minutes }}</strong><span>minutes</span></div>
+      <div><strong>{{ earned_lab_points }}</strong><span>points earned</span></div>
+    </div>
+  </header>
+
+  {% if lab_count %}
+  <section class="path-progress-card" aria-labelledby="path-progress-title">
+    <div class="path-progress-heading">
+      <div><h2 id="path-progress-title">Your progress</h2><p>{{ completed_lab_count }} of {{ lab_count }} labs completed</p></div>
+      <strong>{{ progress_percent }}%</strong>
+    </div>
+    <progress class="path-progress-meter" value="{{ completed_lab_count }}" max="{{ lab_count }}" aria-label="{{ completed_lab_count }} of {{ lab_count }} practice labs completed">{{ progress_percent }}%</progress>
+    <div class="path-primary-actions">
+      {% if all_labs_complete %}
+        <p class="path-complete-message">{% lucide 'circle-check' %}<span>Path complete. Great work building safer habits.</span></p>
+      {% elif next_lab %}
+        <a class="path-continue-button" href="{% url 'learn:lab-detail' next_lab.slug %}">{% if completed_lab_count %}{% lucide 'play' %}<span>Continue learning</span>{% else %}{% lucide 'play' %}<span>Start this path</span>{% endif %}{% lucide 'arrow-right' %}</a>
+      {% else %}
+        <p class="path-complete-message">All currently available labs are complete. More practice will appear here when it is available.</p>
+      {% endif %}
+      <a class="path-random-link" href="{% url 'learn:random-lab' %}?difficulty=easy">Choose a random lab</a>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if modules %}
+  <section class="path-content-section" aria-labelledby="path-modules-title">
+    <div class="path-section-heading"><div><p class="section-kicker">Learn the essentials</p><h2 id="path-modules-title">Lessons in this path</h2></div><span>{{ modules|length }} lesson{{ modules|length|pluralize }}</span></div>
+    <ol class="learning-module-list">
+      {% for module in modules %}<li><a href="{% url 'learn:module-detail' learning_path.slug module.slug %}"><span class="module-list-number" aria-hidden="true">{{ forloop.counter }}</span><span class="module-list-copy"><strong>{{ module.title }}</strong><span>{% if module.summary %}{{ module.summary }}{% else %}{{ module.estimated_minutes }} min{% endif %}</span></span>{% lucide 'arrow-right' %}</a></li>{% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  <section class="path-content-section path-practice-section" aria-labelledby="path-practice-title">
+    <div class="path-section-heading"><div><p class="section-kicker">Put it into practice</p><h2 id="path-practice-title">Practice labs</h2><p>Work through each level at your own pace. Completed labs can be reviewed again.</p></div></div>
+    {% if lab_count %}
+      <div class="path-lab-sections">
+        {% for section in lab_sections %}
+          {% if section.unlocked and section.count %}
+            <details class="path-level-section" {% if section.open %}open{% endif %}>
+              <summary><span class="path-level-title"><span class="path-level-icon" aria-hidden="true">{% if section.completed == section.count and section.count %}{% lucide 'circle-check' %}{% else %}{% lucide 'layers-3' %}{% endif %}</span><span><strong>{{ section.label }} labs</strong><small>{{ section.completed }} of {{ section.count }} completed</small></span></span><span class="path-level-progress">{{ section.completed }}/{{ section.count }}</span></summary>
+              <ol class="path-lab-list">
+                {% for item in section.labs %}
+                  <li class="path-lab-row path-lab-row--{{ item.status }}">
+                    <span class="path-lab-number" aria-hidden="true">{{ item.step.order }}</span>
+                    <span class="path-lab-copy"><strong>{{ item.step.lab.title }}</strong><span class="path-lab-state">
+                      {% if item.status == 'completed' %}{% lucide 'circle-check' %}<span>Completed · {{ item.attempt.score }} points{% if item.category %} · {{ item.category }}{% endif %}</span>
+                      {% elif item.status == 'in-progress' %}{% lucide 'clock-3' %}<span>In progress</span>
+                      {% else %}{% lucide 'circle' %}<span>Not started</span>{% endif %}
+                    </span></span>
+                    {% if item.status == 'completed' %}
+                      <a class="path-lab-action" href="{% url 'learn:lab-result' item.attempt.pk %}">Review result{% lucide 'arrow-right' %}</a>
+                    {% elif item.status == 'in-progress' %}
+                      <a class="path-lab-action" href="{% url 'learn:lab-detail' item.step.lab.slug %}">Resume{% lucide 'arrow-right' %}</a>
+                    {% else %}
+                      <a class="path-lab-action" href="{% url 'learn:lab-detail' item.step.lab.slug %}">Start{% lucide 'arrow-right' %}</a>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ol>
+            </details>
+          {% elif section.locked %}
+            <section class="path-level-locked" aria-label="{{ section.label }} labs locked">
+              <div class="path-level-locked-heading"><span class="path-level-icon" aria-hidden="true">{% lucide 'lock-keyhole' %}</span><span><strong>{{ section.label }} labs</strong><small>{{ section.count }} labs · Locked</small></span></div>
+              <p>{% if section.key == 'medium' %}Complete {{ unlock_threshold }} Easy labs to unlock Medium labs.{% else %}Complete {{ unlock_threshold }} Medium labs to unlock Hard labs.{% endif %}</p>
+            </section>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="learn-detail-empty path-empty-state">{% lucide 'inbox' %}<h3>No practice labs yet</h3><p>Labs for this path will appear here when they are available.</p></div>
+    {% endif %}
+  </section>
+</article>
 {% endblock %}

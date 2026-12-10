@@ -166,6 +166,75 @@ class EmailLabTests(TestCase):
         self.assertContains(response, 'Review the sender details.')
         self.assertContains(response, lab.title)
 
+    @override_settings(PHISHING_LAB_UNLOCK_THRESHOLD=1)
+    def test_path_detail_hides_locked_labs_and_incomplete_lab_categories(self):
+        path = LearningPath.objects.create(
+            title='Email safety test path', slug='email-safety-test-path',
+            description='A test path.', is_published=True,
+        )
+        easy = self.make_lab('path-easy', title='Easy practice title', category='Private easy category')
+        medium = self.make_lab('path-medium', title='Locked medium title', difficulty='medium', category='Private medium category')
+        hard = self.make_lab('path-hard', title='Locked hard title', difficulty='hard', category='Private hard category')
+        for order, lab in enumerate((easy, medium, hard), start=1):
+            EmailLabPathStep.objects.create(path=path, lab=lab, order=order)
+
+        response = self.client.get(reverse('learn:path-detail', args=[path.slug]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['lab_count'], 3)
+        self.assertContains(response, easy.title)
+        self.assertNotContains(response, medium.title)
+        self.assertNotContains(response, hard.title)
+        self.assertNotContains(response, 'Private easy category')
+        self.assertNotContains(response, 'Private medium category')
+        self.assertContains(response, 'Complete 1 Easy labs to unlock Medium labs.')
+        self.assertContains(response, 'Complete 1 Medium labs to unlock Hard labs.')
+
+    @override_settings(PHISHING_LAB_UNLOCK_THRESHOLD=1)
+    def test_path_detail_derives_progress_and_resumes_the_next_lab(self):
+        path = LearningPath.objects.create(
+            title='Progress test path', slug='progress-test-path',
+            description='A test path.', is_published=True,
+        )
+        completed = self.make_lab('progress-completed', category='Completed category')
+        underway = self.make_lab('progress-underway', title='Current practice item')
+        medium = self.make_lab('progress-medium', difficulty='medium')
+        hard = self.make_lab('progress-hard', difficulty='hard')
+        labs = (completed, underway, medium, hard)
+        for order, lab in enumerate(labs, start=1):
+            EmailLabPathStep.objects.create(path=path, lab=lab, order=order)
+        LabAttempt.objects.create(
+            user=self.user, lab=completed, verdict='phishing', score=7,
+            status=LabAttempt.Status.COMPLETED, is_scored=True,
+            completed_at=timezone.now(),
+        )
+        LabAttempt.objects.create(user=self.user, lab=underway)
+
+        response = self.client.get(reverse('learn:path-detail', args=[path.slug]))
+
+        self.assertEqual(response.context['completed_lab_count'], 1)
+        self.assertEqual(response.context['earned_lab_points'], 7)
+        self.assertEqual(response.context['progress_percent'], 25)
+        self.assertEqual(response.context['next_lab'].pk, underway.pk)
+        self.assertContains(response, 'Completed · 7 points · Completed category')
+        self.assertContains(response, 'In progress')
+        self.assertContains(response, 'Resume')
+        self.assertContains(response, 'Continue learning')
+        self.assertNotContains(response, hard.title)
+
+    def test_builtin_lab_fixture_titles_use_valid_utf8_and_neutralized_copy(self):
+        import json
+        from pathlib import Path
+
+        fixture = Path(__file__).parent / 'fixtures' / 'phishing_labs.json'
+        labs = json.loads(fixture.read_text(encoding='utf-8'))
+        self.assertEqual(len(labs), 60)
+        titles = {lab['slug']: lab['title'] for lab in labs}
+        self.assertEqual(titles['hard-invoice-thread-hijack'], 'Re: invoice 318 — revised settlement account')
+        self.assertEqual(titles['hard-genuine-vendor-invoice'], 'Invoice with an attachment')
+        self.assertNotIn('Ã', ''.join(titles.values()))
+        self.assertNotIn('â', ''.join(titles.values()))
+
     def test_lab_catalog_is_paginated_and_keeps_difficulty_filter(self):
         for index in range(13):
             self.make_lab(slug=f'catalog-lab-{index:02d}')
