@@ -1,5 +1,5 @@
 {% extends "game/base_app.html" %}
-{% load static %}
+{% load static lucide %}
 
 {% block title %}Participants | Clickwise{% endblock %}
 
@@ -95,7 +95,7 @@
             </div>
             <div class="participant-cell participant-actions" role="cell">
               <button class="primary-button participant-icon-button" type="submit" aria-label="Save changes" title="Save changes">
-                <span class="participant-save-glyph" aria-hidden="true">✓</span>
+                {% lucide 'save' %}
               </button>
               <button class="participant-delete-button participant-icon-button" type="submit" formaction="{% url 'game:participant-delete' row.user.pk %}" formmethod="post" aria-label="Delete user" title="Delete user" data-confirm-submit="Permanently delete this user and their account history? This cannot be undone.">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 15h12l1-15M10 11v6m4-6v6"/></svg>

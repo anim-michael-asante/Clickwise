@@ -366,6 +366,37 @@ class ParticipantPracticeFlowTests(TestCase):
         self._start_round()
         self.assertNotEqual(self.client.session['player_round']['scenario_ids'][0], scenario.pk)
 
+    def test_league_table_is_paginated_and_marks_the_signed_in_player(self):
+        team = Team.objects.create(organization=self.organization, name='Practice team')
+        TeamMembership.objects.create(team=team, membership=self.membership)
+        user_model = get_user_model()
+        for index in range(25):
+            user = user_model.objects.create_user(
+                username=f'league_member_{index:02d}', password='test-only-password',
+            )
+            membership = OrganizationMembership.objects.create(
+                organization=self.organization,
+                user=user,
+                role=OrganizationMembership.Role.PARTICIPANT,
+            )
+            TeamMembership.objects.create(team=team, membership=membership)
+
+        first_page = self.client.get(reverse('game:player-league-page'), {'period': 'all'})
+        second_page = self.client.get(
+            reverse('game:player-league-page'), {'period': 'all', 'page': 2},
+        )
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(first_page.context['leaderboard_page'].paginator.count, 26)
+        self.assertEqual(len(first_page.context['leaderboard_page']), 25)
+        self.assertEqual(len(second_page.context['leaderboard_page']), 1)
+        self.assertTrue(any(
+            row['is_current_user']
+            for response in (first_page, second_page)
+            for row in response.context['leaderboard_page']
+        ))
+        self.assertContains(second_page, 'Page 2 of 2')
+
 
 class DashboardDataTests(TestCase):
     @classmethod

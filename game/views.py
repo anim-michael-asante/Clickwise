@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
@@ -404,8 +405,11 @@ def player_league(request):
         if reset and reset.reset_at > since:
             since = reset.reset_at
     rows = _leaderboard_rows(membership.organization, team, since) if membership and team and not team.league_hidden else []
+    for row in rows:
+        row['is_current_user'] = row['user_id'] == request.user.pk
+    leaderboard_page = Paginator(rows, 25).get_page(request.GET.get('page'))
     return render(request, 'game/player/partials/league.html', {
-        'rows': rows, 'period': 'all' if period else 'weekly',
+        'rows': leaderboard_page, 'leaderboard_page': leaderboard_page, 'period': 'all' if period else 'weekly',
         'hidden': bool(team and team.league_hidden), 'team': team,
     })
 
@@ -424,9 +428,12 @@ def player_league_page(request):
         if reset and reset.reset_at > since:
             since = reset.reset_at
     rows = _leaderboard_rows(membership.organization, team, since) if membership and team and not team.league_hidden else []
+    for row in rows:
+        row['is_current_user'] = row['user_id'] == request.user.pk
+    leaderboard_page = Paginator(rows, 25).get_page(request.GET.get('page'))
     context = player_context(request)
     context.update({
-        'rows': rows, 'period': 'all' if period else 'weekly',
+        'rows': leaderboard_page, 'leaderboard_page': leaderboard_page, 'period': 'all' if period else 'weekly',
         'hidden': bool(team and team.league_hidden), 'team': team,
         'active_nav': 'league', 'initial_template': 'game/player/partials/league.html',
         'page_title': 'League | Clickwise',
@@ -1060,6 +1067,9 @@ def _dashboard_response(
             rows = _leaderboard_rows(organization, selected_team)
             weekly_rows = _leaderboard_rows(organization, selected_team, weekly_start)
 
+    leaderboard_page = Paginator(rows, 10).get_page(request.GET.get('all_page'))
+    weekly_leaderboard_page = Paginator(weekly_rows, 10).get_page(request.GET.get('weekly_page'))
+
     edit_forms = edit_forms or {}
     team_rows = [
         {
@@ -1108,8 +1118,10 @@ def _dashboard_response(
         ),
         'team_rows': team_rows,
         'selected_team': selected_team,
-        'leaderboard_rows': rows,
-        'weekly_leaderboard_rows': weekly_rows,
+        'leaderboard_rows': leaderboard_page,
+        'weekly_leaderboard_rows': weekly_leaderboard_page,
+        'leaderboard_page': leaderboard_page,
+        'weekly_leaderboard_page': weekly_leaderboard_page,
         'weekly_reset_at': reset_at,
         'join_code_reveal': reveal,
         'dashboard_data': _dashboard_context(request.user)[2],

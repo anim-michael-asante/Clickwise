@@ -251,6 +251,11 @@
                     </tbody>
                   </table>
                 </div>
+                {% if leaderboard_page.has_other_pages %}<nav class="leaderboard-pagination" aria-label="All-time leaderboard pages">
+                  {% if leaderboard_page.has_previous %}<a href="?team={{ selected_team.pk }}&amp;all_page={{ leaderboard_page.previous_page_number }}#leaderboard-heading">Previous</a>{% else %}<span aria-disabled="true">Previous</span>{% endif %}
+                  <span aria-current="page">Page {{ leaderboard_page.number }} of {{ leaderboard_page.paginator.num_pages }}</span>
+                  {% if leaderboard_page.has_next %}<a href="?team={{ selected_team.pk }}&amp;all_page={{ leaderboard_page.next_page_number }}#leaderboard-heading">Next</a>{% else %}<span aria-disabled="true">Next</span>{% endif %}
+                </nav>{% endif %}
               {% else %}
                 <p class="leaderboard-empty">No scores yet. Participants will appear after submitting answers.</p>
               {% endif %}
@@ -274,6 +279,11 @@
                     </tbody>
                   </table>
                 </div>
+                {% if weekly_leaderboard_page.has_other_pages %}<nav class="leaderboard-pagination" aria-label="Weekly leaderboard pages">
+                  {% if weekly_leaderboard_page.has_previous %}<a href="?team={{ selected_team.pk }}&amp;weekly_page={{ weekly_leaderboard_page.previous_page_number }}#leaderboard-heading">Previous</a>{% else %}<span aria-disabled="true">Previous</span>{% endif %}
+                  <span aria-current="page">Page {{ weekly_leaderboard_page.number }} of {{ weekly_leaderboard_page.paginator.num_pages }}</span>
+                  {% if weekly_leaderboard_page.has_next %}<a href="?team={{ selected_team.pk }}&amp;weekly_page={{ weekly_leaderboard_page.next_page_number }}#leaderboard-heading">Next</a>{% else %}<span aria-disabled="true">Next</span>{% endif %}
+                </nav>{% endif %}
               {% else %}
                 <p class="leaderboard-empty">No scores this week yet. Participants will appear after submitting answers.</p>
               {% endif %}

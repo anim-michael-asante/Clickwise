@@ -2,8 +2,64 @@
 {% load static lucide %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}">{% endblock %}
 {% block participant_content %}
-<section class="lab-hero"><div><p class="section-kicker">CLICKWISE LEARNING · EMAIL SAFETY</p><h1>Email Safety Labs</h1><p>Practise reading messages carefully. Every inbox and destination here is fictional and safe.</p><div class="lab-hero-actions"><a class="lab-primary" href="{% url 'learn:random-lab' %}">{% lucide 'shuffle' %} Start a random lab</a><span>{{ lab_count }} published labs</span></div></div></section>
-<div class="lab-random-levels" aria-label="Start a random lab by difficulty"><span>Random practice:</span><a href="{% url 'learn:random-lab' %}?difficulty=easy">Easy</a>{% if medium_unlocked %}<a href="{% url 'learn:random-lab' %}?difficulty=medium">Medium</a>{% else %}<span aria-disabled="true" title="Complete {{ unlock_threshold }} Easy labs to unlock">Medium · locked</span>{% endif %}{% if hard_unlocked %}<a href="{% url 'learn:random-lab' %}?difficulty=hard">Hard</a>{% else %}<span aria-disabled="true" title="Complete {{ unlock_threshold }} Medium labs to unlock">Hard · locked</span>{% endif %}</div>
-<nav class="lab-level-filter" aria-label="Filter labs by difficulty"><a href="{% url 'learn:labs' %}"{% if active_difficulty == 'all' %} aria-current="page"{% endif %}>All levels</a><a href="?difficulty=easy"{% if active_difficulty == 'easy' %} aria-current="page"{% endif %}>Easy</a><a href="?difficulty=medium"{% if active_difficulty == 'medium' %} aria-current="page"{% endif %}>Medium {% if not medium_unlocked %}<span>Unlock after {{ unlock_threshold }} Easy labs</span>{% endif %}</a><a href="?difficulty=hard"{% if active_difficulty == 'hard' %} aria-current="page"{% endif %}>Hard {% if not hard_unlocked %}<span>Unlock after {{ unlock_threshold }} Medium labs</span>{% endif %}</a></nav>
-{% if labs %}{% if not unseen_count %}<div class="lab-clear-state" role="status"><strong>You’ve cleared this library view.</strong><span>You can replay any lab below, or check back when your admin publishes more.</span></div>{% endif %}<div class="lab-card-grid">{% for item in labs %}{% if item.difficulty == 'easy' or item.difficulty == 'medium' and medium_unlocked or item.difficulty == 'hard' and hard_unlocked %}<a class="lab-list-card" href="{% url 'learn:lab-detail' item.slug %}"><span class="lab-difficulty lab-difficulty--{{ item.difficulty }}">{{ item.get_difficulty_display }}</span><h2>{{ item.title }}</h2><p>{{ item.category }}</p><span class="lab-card-cta">Open lab {% lucide 'arrow-up-right' %}</span></a>{% else %}<article class="lab-list-card is-locked"><span class="lab-difficulty lab-difficulty--{{ item.difficulty }}">{{ item.get_difficulty_display }}</span><h2>{{ item.title }}</h2><p>{{ item.category }}</p><span class="lab-card-cta">Complete previous level to unlock</span></article>{% endif %}{% endfor %}</div>{% else %}<div class="lab-empty"><h2>No labs published yet</h2><p>Labs published by your Clickwise admins will appear here.</p></div>{% endif %}
+<section class="lab-hero" aria-labelledby="labs-title">
+  <div>
+    <p class="section-kicker">CLICKWISE LEARNING · EMAIL SAFETY</p>
+    <h1 id="labs-title">Email Safety Labs</h1>
+    <p>Practise reading messages carefully. Every inbox and destination here is fictional and safe.</p>
+    <div class="lab-hero-actions">
+      <a class="lab-primary" href="{% url 'learn:random-lab' %}">{% lucide 'shuffle' %}<span>Start a random lab</span></a>
+      <span>{{ lab_count }} lab{{ lab_count|pluralize }}{% if active_difficulty != 'all' %} at this level{% endif %}</span>
+    </div>
+  </div>
+</section>
+
+<div class="lab-random-levels" aria-label="Start a random lab by difficulty">
+  <span>Random practice:</span>
+  <a href="{% url 'learn:random-lab' %}?difficulty=easy">Easy</a>
+  {% if medium_unlocked %}<a href="{% url 'learn:random-lab' %}?difficulty=medium">Medium</a>{% else %}<span aria-disabled="true">Medium · locked</span>{% endif %}
+  {% if hard_unlocked %}<a href="{% url 'learn:random-lab' %}?difficulty=hard">Hard</a>{% else %}<span aria-disabled="true">Hard · locked</span>{% endif %}
+</div>
+
+<nav class="lab-level-filter" aria-label="Filter labs by difficulty">
+  <a href="{% url 'learn:labs' %}"{% if active_difficulty == 'all' %} aria-current="page"{% endif %}>All levels</a>
+  <a href="?difficulty=easy"{% if active_difficulty == 'easy' %} aria-current="page"{% endif %}>Easy</a>
+  <a href="?difficulty=medium"{% if active_difficulty == 'medium' %} aria-current="page"{% endif %}>Medium{% if not medium_unlocked %}<span>Unlock after {{ unlock_threshold }} Easy labs</span>{% endif %}</a>
+  <a href="?difficulty=hard"{% if active_difficulty == 'hard' %} aria-current="page"{% endif %}>Hard{% if not hard_unlocked %}<span>Unlock after {{ unlock_threshold }} Medium labs</span>{% endif %}</a>
+</nav>
+
+{% if labs %}
+  {% if not unseen_count %}<div class="lab-clear-state" role="status"><strong>You’ve cleared this library view.</strong><span>You can replay any lab below, or check back when your admin publishes more.</span></div>{% endif %}
+  <p class="lab-results-count" role="status">Showing {{ labs_page.start_index }}–{{ labs_page.end_index }} of {{ lab_count }} labs</p>
+  <div class="lab-card-grid" aria-label="Email Safety Labs">
+    {% for item in labs %}
+      {% if item.difficulty == 'easy' or item.difficulty == 'medium' and medium_unlocked or item.difficulty == 'hard' and hard_unlocked %}
+        <a class="lab-list-card" href="{% url 'learn:lab-detail' item.slug %}">
+          <span class="lab-difficulty lab-difficulty--{{ item.difficulty }}">{{ item.get_difficulty_display }}</span>
+          <h2>{{ item.title }}</h2><p>{{ item.category }}</p>
+          <span class="lab-card-cta">Open lab {% lucide 'arrow-up-right' %}</span>
+        </a>
+      {% else %}
+        <article class="lab-list-card is-locked" aria-label="{{ item.title }}, locked">
+          <span class="lab-difficulty lab-difficulty--{{ item.difficulty }}">{{ item.get_difficulty_display }}</span>
+          <h2>{{ item.title }}</h2><p>{{ item.category }}</p>
+          <span class="lab-card-cta">Complete the previous level to unlock</span>
+        </article>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  {% if labs_page.has_other_pages %}
+    <nav class="lab-pagination" aria-label="Email lab pages">
+      {% if labs_page.has_previous %}<a href="?{% if active_difficulty != 'all' %}difficulty={{ active_difficulty }}&amp;{% endif %}page={{ labs_page.previous_page_number }}" aria-label="Previous page">{% lucide 'chevron-left' %}<span>Previous</span></a>{% else %}<span class="is-disabled" aria-disabled="true">{% lucide 'chevron-left' %}<span>Previous</span></span>{% endif %}
+      <span aria-current="page">Page {{ labs_page.number }} of {{ labs_page.paginator.num_pages }}</span>
+      {% if labs_page.has_next %}<a href="?{% if active_difficulty != 'all' %}difficulty={{ active_difficulty }}&amp;{% endif %}page={{ labs_page.next_page_number }}" aria-label="Next page"><span>Next</span>{% lucide 'chevron-right' %}</a>{% else %}<span class="is-disabled" aria-disabled="true"><span>Next</span>{% lucide 'chevron-right' %}</span>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="lab-empty" role="status">
+    {% if all_lab_count %}<h2>No labs at this level yet</h2><p>Choose another difficulty to keep practising.</p><a class="lab-secondary" href="{% url 'learn:labs' %}">View all labs</a>
+    {% else %}<h2>No labs published yet</h2><p>Labs published by your Clickwise admins will appear here.</p>{% endif %}
+  </div>
+{% endif %}
 {% endblock %}

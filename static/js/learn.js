@@ -80,58 +80,27 @@
 
   const searchInput = document.querySelector('[data-path-search]');
   const difficultyFilter = document.querySelector('[data-difficulty-filter]');
-  const statusFilter = document.querySelector('[data-status-filter]');
   const countOutput = document.querySelector('[data-results-count]');
   const noResults = document.querySelector('[data-no-results]');
   const clearButtons = [...document.querySelectorAll('[data-clear-filters], [data-clear-filters-empty]')];
-  const errorNotice = document.querySelector('[data-learn-error]');
-  const retryButton = document.querySelector('[data-retry]');
   const cards = [...grid.querySelectorAll('[data-path-card]')];
-  const dataNode = document.getElementById('learning-path-data');
-  let paths;
-
-  try {
-    paths = JSON.parse(dataNode?.textContent || '[]');
-    if (!Array.isArray(paths) || paths.length !== cards.length) throw new Error('Path data is unavailable.');
-  } catch (_error) {
-    if (errorNotice) errorNotice.hidden = false;
-    retryButton?.addEventListener('click', () => window.location.reload());
-    return;
-  }
-
-  const pathBySlug = new Map(paths.map((path) => [path.slug, path]));
-  for (const card of cards) {
-    const path = pathBySlug.get(card.dataset.pathSlug);
-    if (!path) continue;
-    const ring = card.querySelector('[data-progress-ring]');
-    if (ring) {
-      const percent = Math.max(0, Math.min(100, Number(path.progress) || 0));
-      ring.setAttribute('stroke-dasharray', '100 100');
-      ring.setAttribute('stroke-dashoffset', String(100 - percent));
-      const accessibleLabel = `${percent} percent complete`;
-      card.querySelector('.progress-ring')?.setAttribute('aria-label', accessibleLabel);
-    }
-  }
 
   function applyFilters() {
     const query = (searchInput?.value || '').trim().toLocaleLowerCase();
     const difficulty = difficultyFilter?.value || 'all';
-    const status = statusFilter?.value || 'all';
     let visibleCount = 0;
 
     for (const card of cards) {
-      const path = pathBySlug.get(card.dataset.pathSlug);
-      const haystack = `${path?.title || ''} ${path?.description || ''} ${path?.category || ''}`.toLocaleLowerCase();
+      const haystack = (card.dataset.search || '').toLocaleLowerCase();
       const matches = (!query || haystack.includes(query))
-        && (difficulty === 'all' || path?.difficulty.toLowerCase() === difficulty)
-        && (status === 'all' || path?.status === status);
+        && (difficulty === 'all' || card.dataset.difficulty === difficulty);
       card.hidden = !matches;
       if (matches) visibleCount += 1;
     }
 
     if (countOutput) countOutput.textContent = `Showing ${visibleCount} of ${cards.length} paths`;
     if (noResults) noResults.hidden = visibleCount !== 0;
-    const hasFilters = Boolean(query) || difficulty !== 'all' || status !== 'all';
+    const hasFilters = Boolean(query) || difficulty !== 'all';
     document.querySelector('.path-controls')?.classList.toggle('has-active-filters', hasFilters);
     clearButtons.forEach((button) => {
       button.hidden = button.hasAttribute('data-clear-filters') && !hasFilters;
@@ -141,16 +110,13 @@
 
   searchInput?.addEventListener('input', applyFilters);
   difficultyFilter?.addEventListener('change', applyFilters);
-  statusFilter?.addEventListener('change', applyFilters);
   function clearFilters() {
     if (searchInput) searchInput.value = '';
     if (difficultyFilter) difficultyFilter.value = 'all';
-    if (statusFilter) statusFilter.value = 'all';
     applyFilters();
     searchInput?.focus();
   }
   clearButtons.forEach((button) => button.addEventListener('click', clearFilters));
-  retryButton?.addEventListener('click', () => window.location.reload());
   const backToTop = document.querySelector('[data-back-to-top]');
   const footer = document.querySelector('.participant-footer');
   const updateBackToTop = () => {

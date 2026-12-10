@@ -54,11 +54,10 @@
   </div>
   {% endif %}
   {% if continue_path %}<aside class="continue-strip">{% lucide 'play-circle' %}<span>Continue where you left off: {{ continue_path.title }}</span><a href="{% url 'learn:path-detail' continue_path.slug %}">Continue</a></aside>{% endif %}
-  <p class="learn-error" role="alert" hidden data-learn-error>Learning paths could not be prepared. <button type="button" data-retry>Try again</button></p>
   {% if paths %}
   <div class="path-grid" data-path-grid aria-label="Learning paths">
     {% for path in paths %}
-    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} modules and {{ path.lab_lessons }} email labs, {{ path.estimated_minutes }} minutes" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.get_difficulty_display|lower }}" data-status="not-started">
+    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} modules and {{ path.lab_lessons }} email labs, {{ path.estimated_minutes }} minutes" data-path-card data-search="{{ path.title }} {{ path.description }} {{ path.category }}" data-difficulty="{{ path.get_difficulty_display|lower }}">
       <div class="path-art path-art--{{ path.difficulty|lower }}">
         {% if path.slug == 'email-safety-labs' %}<img class="path-thumbnail" src="{% static 'images/learning/email-safety-labs-thumbnail.webp' %}" alt="" loading="lazy" decoding="async">{% endif %}
         <span class="path-category">{{ path.category }}</span>
@@ -74,9 +73,6 @@
     </a>
     {% endfor %}
   </div>
-  <div class="path-skeleton-grid" data-loading-skeleton hidden aria-hidden="true">
-    {% for _ in '1234' %}<div class="skeleton-card"><div class="skeleton-block skeleton-art"></div><div class="skeleton-block skeleton-copy short"></div><div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy"></div></div>{% endfor %}
-  </div>
   <div class="no-results" hidden data-no-results>{% lucide 'search' 'no-results-icon' %}<h3>No paths match your search</h3><p>Try another word or clear the filters.</p><button class="secondary-button" type="button" data-clear-filters-empty>Clear filters</button></div>
   {% else %}
   <div class="no-results library-empty" role="status">{% lucide 'book-open-check' 'no-results-icon' %}<h3>No learning paths yet</h3><p>Learning paths will appear here when published.</p></div>
@@ -84,5 +80,4 @@
 </section>
 <button class="back-to-top" type="button" aria-label="Back to top" data-back-to-top hidden>{% lucide 'arrow-up' %}</button>
 
-{{ path_browser_data|json_script:"learning-path-data" }}
 {% endblock %}

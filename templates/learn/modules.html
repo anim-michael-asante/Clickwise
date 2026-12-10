@@ -7,15 +7,15 @@
     <div class="hero-eyebrow"><p class="section-kicker">CLICKWISE LEARNING</p></div>
     <h1 id="learn-title">Explore Learning Modules</h1>
     <p class="hero-description">Browse focused lessons, build practical skills, and continue learning at your own pace.</p>
-    <div class="hero-summary"><div class="hero-stats" aria-label="Published modules"><div><strong>{{ module_count }}</strong><span>Published modules</span></div></div></div>
+    <div class="hero-summary"><div class="hero-stats" aria-label="Published modules"><div><strong>{{ module_count }}</strong><span>Published module{{ module_count|pluralize }}</span></div></div></div>
   </div>
 </section>
 
 {% include 'learn/_tabs.html' %}
 
 <section class="paths-section" aria-labelledby="modules-heading">
-  <div class="section-heading"><div><p class="section-kicker">LEARN STEP BY STEP</p><h2 id="modules-heading">Learning Modules</h2><p>Choose a lesson to build practical skills at your own pace.</p></div><span class="section-count">{{ module_count }} modules</span></div>
-  {% if published_lab_count %}<a class="published-labs-strip" href="{% url 'learn:labs' %}"><span><strong>Email Safety Labs</strong><small>Practice sender checks, URLs, attachments and suspicious-message tactics.</small></span><span>{{ published_lab_count }} labs <span aria-hidden="true">→</span></span></a>{% endif %}
+  <div class="section-heading"><div><p class="section-kicker">LEARN STEP BY STEP</p><h2 id="modules-heading">Learning Modules</h2><p>Choose a lesson to build practical skills at your own pace.</p></div><span class="section-count">{{ module_count }} module{{ module_count|pluralize }}</span></div>
+  {% if published_lab_count %}<a class="published-labs-strip" href="{% url 'learn:labs' %}"><span><strong>Email Safety Labs</strong><small>Practice sender checks, URLs, attachments and suspicious-message tactics.</small></span><span>{{ published_lab_count }} labs <span aria-hidden="true">&rarr;</span></span></a>{% endif %}
   {% if modules %}
   <div class="path-grid module-grid" aria-label="Published learning modules">
     {% for module in modules %}

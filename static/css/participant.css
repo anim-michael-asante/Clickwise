@@ -171,12 +171,12 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .path-meta svg { width: 16px; height: 16px; flex: 0 0 auto; color: #51477F; }
 .path-meta .path-chevron { width: 20px; height: 20px; margin-left: auto; transform: rotate(180deg); color: var(--cw-primary); transition: transform 180ms ease; }
 .path-card:hover .path-chevron { transform: rotate(180deg) translateX(4px); }
-.path-card:only-child { display: grid; min-width: 0; min-height: 320px; grid-column: 1 / -1; grid-template-columns: minmax(260px, .42fr) minmax(0, 1fr); }
-.path-card:only-child .path-art { height: 100%; min-height: 320px; grid-row: 1; }
-.path-card:only-child .path-card-content { gap: 12px; padding: clamp(24px, 4vw, 48px); }
-.path-card:only-child h3 { font-size: clamp(22px, 2.2vw, 30px); white-space: normal; }
+.path-card:only-child { display: flex; width: min(100%, 560px); min-width: 0; min-height: 260px; grid-column: 1 / -1; justify-self: start; }
+.path-card:only-child .path-art { height: 112px; min-height: 112px; }
+.path-card:only-child .path-card-content { gap: 10px; padding: 18px; }
+.path-card:only-child h3 { font-size: 20px; white-space: normal; }
 .path-card:only-child p { max-width: 58ch; -webkit-line-clamp: 3; }
-.path-card:only-child .path-meta { flex-wrap: wrap; gap: 12px 24px; padding-top: 16px; border-top: 1px solid var(--cw-border); }
+.path-card:only-child .path-meta { flex-wrap: wrap; gap: 10px 18px; padding-top: 10px; border-top: 1px solid var(--cw-border); }
 .path-card:only-child .path-meta .path-chevron { margin-left: auto; }
 .no-results { display: grid; min-height: 240px; justify-items: center; align-content: center; gap: 8px; padding: 24px; text-align: center; }
 .no-results-icon { width: 36px; height: 36px; margin-bottom: 12px; color: var(--cw-sky); }
@@ -291,6 +291,39 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 #player-screen .league-card table { width: 100%; border-collapse: collapse; }
 #player-screen .league-card th { padding: 12px; color: var(--cw-muted); background: #EFF5F9; font-size: 12px; text-align: left; }
 #player-screen .league-card td { padding: 13px 12px; border-top: 1px solid var(--cw-border); color: var(--cw-text); }
+
+/* Answer state, board navigation, and async feedback stay explicit without JS. */
+#player-screen .feedback-result {
+  align-items: flex-start;
+  border-color: var(--cw-border);
+  background: var(--cw-surface);
+}
+#player-screen .feedback-result .result-icon { flex: 0 0 auto; color: #FFFFFF; background: var(--cw-primary); }
+#player-screen .feedback-result.is-wrong .result-icon { background: var(--cw-red); }
+#player-screen .feedback-result h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+#player-screen .feedback-result p { margin: 4px 0 0; }
+#player-screen .answer-actions.htmx-request { cursor: progress; }
+#player-screen .answer-request-status {
+  grid-column: 1 / -1;
+  min-height: 20px;
+  justify-content: center;
+  color: var(--cw-muted);
+  font-size: 13px;
+}
+#player-screen .htmx-request .answer-request-status,
+#player-screen .answer-request-status.htmx-indicator { display: none; }
+#player-screen .htmx-request .answer-request-status { display: inline-flex; }
+#player-screen .league-switch button[aria-pressed="true"] { border-color: var(--cw-primary); color: var(--cw-primary); background: #EAF5FB; }
+#player-screen .league-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--cw-border); border-radius: 12px; }
+#player-screen .league-card th { white-space: nowrap; }
+#player-screen .league-card td:nth-child(2) { overflow-wrap: anywhere; }
+.league-you { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; color: #075E91; background: #EAF5FB; font-size: 11px; font-weight: 700; }
+.league-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--cw-muted); font-size: 14px; }
+.league-pagination a, .league-pagination > span { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid var(--cw-border); border-radius: 8px; }
+.league-pagination a { color: var(--cw-primary); text-decoration: none; font-weight: 700; }
+.league-pagination a:hover { background: #EAF5FB; }
+.league-pagination > span[aria-current="page"] { border-color: transparent; }
+.league-pagination > span[aria-disabled="true"] { opacity: .55; }
 
 @keyframes page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 

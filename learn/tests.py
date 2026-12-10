@@ -166,6 +166,19 @@ class EmailLabTests(TestCase):
         self.assertContains(response, 'Review the sender details.')
         self.assertContains(response, lab.title)
 
+    def test_lab_catalog_is_paginated_and_keeps_difficulty_filter(self):
+        for index in range(13):
+            self.make_lab(slug=f'catalog-lab-{index:02d}')
+
+        response = self.client.get(reverse('learn:labs'), {'difficulty': 'easy', 'page': 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['labs_page'].number, 2)
+        self.assertEqual(len(response.context['labs_page']), 1)
+        self.assertEqual(response.context['lab_count'], 13)
+        self.assertContains(response, 'Page 2 of 2')
+        self.assertContains(response, 'difficulty=easy&amp;page=1')
+
     def test_link_persistence_rejects_non_reserved_domains(self):
         lab = self.make_lab()
         link = EmailLabLink(lab=lab, display_text='unsafe', real_url='https://example.com/path')

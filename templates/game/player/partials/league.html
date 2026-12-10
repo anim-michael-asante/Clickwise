@@ -1,4 +1,30 @@
-<section class="player-card league-card" data-screen-view="league"><p class="player-eyebrow">YOUR TEAM</p><h2>League table{% if team %} · {{ team.name }}{% endif %}</h2>
-  <div class="league-switch"><button hx-get="{% url 'game:player-league' %}?period=weekly" hx-target="#player-screen" hx-swap="innerHTML">Weekly</button><button hx-get="{% url 'game:player-league' %}?period=all" hx-target="#player-screen" hx-swap="innerHTML">All time</button></div>
-  {% if hidden %}<p>Your team league is currently hidden.</p>{% elif not team %}<p>Join a team to see its league table.</p>{% elif rows %}<table><thead><tr><th>Rank</th><th>Display name</th><th>Points</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.rank }}</td><td>{{ row.display_name }}</td><td>{{ row.points }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>No points on this board yet. Play a round to get started.</p>{% endif %}
+<section class="player-card league-card" data-screen-view="league" aria-labelledby="league-title">
+  <p class="player-eyebrow">YOUR TEAM</p>
+  <h2 id="league-title">League table{% if team %} · {{ team.name }}{% endif %}</h2>
+  <div class="league-switch" aria-label="Choose league period">
+    <button type="button" hx-get="{% url 'game:player-league' %}?period=weekly" hx-target="#player-screen" hx-swap="innerHTML" aria-pressed="{% if period == 'weekly' %}true{% else %}false{% endif %}">Weekly</button>
+    <button type="button" hx-get="{% url 'game:player-league' %}?period=all" hx-target="#player-screen" hx-swap="innerHTML" aria-pressed="{% if period == 'all' %}true{% else %}false{% endif %}">All time</button>
+  </div>
+  {% if hidden %}
+    <p role="status">Your team league is currently hidden.</p>
+  {% elif not team %}
+    <p role="status">Join a team to see its league table.</p>
+  {% elif rows %}
+    <div class="league-table-wrap" role="region" aria-label="{{ period|title }} team league">
+      <table class="league-table">
+        <caption class="visually-hidden">{{ period|title }} team league table</caption>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Display name</th><th scope="col">Points</th></tr></thead>
+        <tbody>{% for row in rows %}<tr{% if row.is_current_user %} aria-current="true"{% endif %}><td>{{ row.rank }}</td><td>{{ row.display_name }}{% if row.is_current_user %} <span class="league-you">You</span>{% endif %}</td><td>{{ row.points }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% if leaderboard_page.has_other_pages %}
+      <nav class="league-pagination" aria-label="League table pages">
+        {% if leaderboard_page.has_previous %}<a href="{% url 'game:player-league-page' %}?period={{ period }}&amp;page={{ leaderboard_page.previous_page_number }}" aria-label="Previous page">Previous</a>{% else %}<span aria-disabled="true">Previous</span>{% endif %}
+        <span aria-current="page">Page {{ leaderboard_page.number }} of {{ leaderboard_page.paginator.num_pages }}</span>
+        {% if leaderboard_page.has_next %}<a href="{% url 'game:player-league-page' %}?period={{ period }}&amp;page={{ leaderboard_page.next_page_number }}" aria-label="Next page">Next</a>{% else %}<span aria-disabled="true">Next</span>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p role="status">No points on this board yet. Play a round to get started.</p>
+  {% endif %}
 </section>

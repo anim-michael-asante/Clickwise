@@ -5,6 +5,7 @@ import time
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.cache import cache
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
@@ -54,24 +55,11 @@ def paths(request):
         .annotate(lab_lessons=Count('email_lab_steps', filter=Q(email_lab_steps__lab__is_active=True), distinct=True))
         .order_by('display_order', 'title')
     )
-    path_data = [
-        {
-            'title': item.title,
-            'slug': item.slug,
-            'description': item.description,
-            'category': item.category,
-            'difficulty': item.get_difficulty_display(),
-            'status': 'not-started',
-            'progress': None,
-        }
-        for item in published_paths
-    ]
     for item in published_paths:
         item.lessons += item.lab_lessons
     context = _learning_context(request, 'paths')
     context.update({
         'paths': published_paths,
-        'path_browser_data': path_data,
         'learning_path_count': len(published_paths),
         'continue_path': None,
         'has_progress': False,
@@ -155,12 +143,16 @@ def labs(request):
     context = _learning_context(request, 'modules')
     threshold, medium_unlocked, hard_unlocked = _lab_unlock_state(request.user)
     visible = _visible_labs(request.user)
+    all_lab_count = visible.count()
     active_difficulty = request.GET.get('difficulty', 'all')
     if active_difficulty in EmailLab.Difficulty.values:
         visible = visible.filter(difficulty=active_difficulty)
     completed_ids = LabAttempt.objects.filter(user=request.user, is_scored=True).values_list('lab_id', flat=True)
+    lab_count = visible.count()
+    labs_page = Paginator(visible, 12).get_page(request.GET.get('page'))
     context.update({
-        'labs': visible, 'lab_count': visible.count(), 'active_difficulty': active_difficulty,
+        'labs': labs_page, 'labs_page': labs_page, 'lab_count': lab_count, 'all_lab_count': all_lab_count,
+        'active_difficulty': active_difficulty,
         'unlock_threshold': threshold, 'medium_unlocked': medium_unlocked,
         'hard_unlocked': hard_unlocked, 'page_title': 'Email Safety Labs',
         'unseen_count': visible.exclude(pk__in=completed_ids).count(),

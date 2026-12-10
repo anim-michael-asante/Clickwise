@@ -1,3 +1,4 @@
+{% load lucide %}
 <section class="player-card play-card" data-screen-view="play" aria-labelledby="play-title">
   <div class="screen-topline"><div><p class="player-eyebrow">ROUND IN PROGRESS</p><h2 id="play-title">Take a closer look</h2></div><span class="round-count">{{ index }} of {{ total }}</span></div>
   <div class="round-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ index }}"><span class="progress-{% widthratio index total 10 %}"></span></div>
@@ -8,8 +9,9 @@
     <div class="url-reveal" data-url-reveal role="status" aria-live="polite" hidden><span>Link destination</span><code data-url-output></code></div>
   </article>
   <p class="play-prompt">What would you do with this email?</p>
-  <form class="answer-actions" method="post" action="{% url 'game:player-answer' %}" hx-post="{% url 'game:player-answer' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}
-    <button class="button-answer button-phishing" type="submit" name="answer" value="phishing">⚠ <span>Phishing</span></button><button class="button-answer button-legitimate" type="submit" name="answer" value="legitimate">✓ <span>Legit</span></button>
+  <form class="answer-actions" method="post" action="{% url 'game:player-answer' %}" hx-post="{% url 'game:player-answer' %}" hx-target="#player-screen" hx-swap="innerHTML" hx-disabled-elt="find button">{% csrf_token %}
+    <button class="button-answer button-phishing" type="submit" name="answer" value="phishing">{% lucide 'shield-alert' %}<span>Phishing</span></button><button class="button-answer button-legitimate" type="submit" name="answer" value="legitimate">{% lucide 'circle-check' %}<span>Legit</span></button>
+    <span class="htmx-indicator answer-request-status" role="status" aria-live="polite">Checking your answer…</span>
   </form>
   <p class="play-helper">Tap a link to check its destination. It cannot open a website here.</p>
 </section>

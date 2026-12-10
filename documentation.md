@@ -2,10 +2,10 @@
 
 ## Overview
 
-Clickwise is a planned, web-based phishing-awareness simulation platform for
-authorized organizational training. Administrators can prepare internal
-campaigns, choose a learning scenario and difficulty, review aggregated
-engagement metrics, and share relevant learning resources.
+Clickwise is a web-based phishing-awareness platform for authorized
+organizational training. Participants practice with fictional email scenarios
+and learning labs; staff manage workspaces, participants, teams, and learning
+content through the dashboard and Django admin.
 
 Scenarios may cover themes such as delivery notifications or HR announcements.
 They must use fictional identities and controlled training content, not
@@ -19,8 +19,9 @@ values must never be accepted, logged, or stored.
 |---|---|
 | Language | Python 3.13 virtual environment |
 | Web framework | Django 6.1.3 |
-| Database | SQLite, configured in Django settings |
-| Frontend | Django auth and dashboard templates; CSS/JavaScript under `static/` |
+| Database | SQLite in the current local configuration; PostgreSQL is not configured |
+| Frontend | Django templates, HTMX, CSS/JavaScript under `static/` |
+| Cache | Local-memory cache in DEBUG; Redis URL required when DEBUG is disabled |
 | Fonts | DM Sans, Playfair Display, and dashboard Sora, loaded from Google Fonts |
 | Login protection | Django authentication and CSRF middleware; `django-axes` |
 | Dependencies | `requirements.txt` |
@@ -31,10 +32,10 @@ configured SMTP backend outside DEBUG.
 
 ## Build Phase Log
 
-- **Current phase:** Backend implementation is approved and underway. The
-  `game` Django app is registered. Normalized training models and their
-  migrations are applied to the local database. The staff-only dashboard is
-  now connected to organization-scoped database queries.
+- **Current phase:** Django application with participant and staff shells,
+  workspace management, practice rounds, and a database-backed learning
+  library. The local database is SQLite; production deployment configuration
+  is still required.
 - **Completed:** Django project scaffold and dependency declaration; this
   product brief and initial design palette; functional sign-up, login, and
   logout routes; user/profile creation and session login; sign-up and login
@@ -42,8 +43,8 @@ configured SMTP backend outside DEBUG.
   password visibility, expiring password-reset workflow, responsive dashboard UI,
   organization-scoped training data schema with database constraints and an
   initial Free plan record, and database-backed staff dashboard summaries.
-- **Not yet implemented:** Scenario authoring and persisted reporting. Campaign
-  management and participant learning-progress storage remain out of scope.
+- **Not yet implemented:** Campaign lifecycle, scenario authoring, aggregate
+  reporting/export, and path/module completion tracking.
 
 ## Database Schema
 
@@ -184,20 +185,18 @@ configured SMTP backend outside DEBUG.
 
 ### Administrator
 
-1. Sign in with an authorized account.
-2. Create a draft campaign and select an approved fictional scenario.
-3. Choose an audience the administrator is authorized to train and a difficulty
-   level.
-4. Review the content, schedule, and privacy settings before launch.
-5. View campaign progress and aggregate results, then share follow-up learning
-   resources.
+1. Sign in with an authorized staff account.
+2. Create a workspace, manage participants and teams, and set up league boards.
+3. Author and publish learning paths, modules, and safe email labs in Django
+   admin.
+4. Review workspace user, round, and league summaries in the staff dashboard.
 
 ### Participant
 
-1. Receive an approved internal training simulation.
-2. If they interact with it, record only the relevant event (such as a click or
-   simulated submission attempt).
-3. Show a clear educational debrief and links to practical learning resources.
+1. Sign in and join an available workspace team.
+2. Start a server-selected practice round or open a published learning lab.
+3. Submit an answer and receive server-calculated feedback, an explanation,
+   and a safer next step.
 
 Validation errors, unavailable campaign data, loading behavior, and empty
 campaign/report states should be explained clearly rather than shown as blank
@@ -220,18 +219,17 @@ leaderboards or punitive individual ranking.
 
 ## Component Map
 
-The authentication screens are Django templates with preview-only form
-behavior; the other components remain planned. Every interactive component
-should support the shared states below.
+The application uses Django templates for authentication, participant
+practice/learning, and the staff dashboard. Interactive components should
+support the shared states below.
 
 | Component | Purpose | Empty/error considerations |
 |---|---|---|
-| Admin dashboard | Summarize recent and active campaign metrics | Explain when there are no campaigns; show a recoverable message if metrics fail to load |
-| Campaign list | Find and manage authorized campaigns | Show a useful first-campaign prompt; preserve filters when possible after errors |
-| Campaign editor | Choose scenario, audience, difficulty, and schedule | Identify invalid or missing fields and keep the draft available |
-| Scenario preview | Review the training message before launch | Explain when a scenario is unavailable; prevent launch until preview is valid |
-| Report view | Review aggregate outcomes and learning recommendations | Explain when results are not ready or no events were recorded |
-| Learning resources | Provide follow-up guidance to participants | Show a clear empty state if no resources are assigned |
+| Staff dashboard | Workspace metrics, team and league management | Show real zero states; scope every result to the active workspace |
+| Participant home | Points, streak, team join, and start round | Explain team joining when the participant has no membership |
+| Practice round | Review one fictional email and answer | Show progress, inert link reveal, and server-generated feedback |
+| Learn catalog | Browse published paths, modules, and labs | Explain empty catalogs; do not imply untracked path progress |
+| Lab player/results | Assess an inbox message and learn from the result | Show selected/correct verdicts, explanation, flags, and safer next step |
 
 **Required interaction states:** `default`, `hover`, `active`, `focus`,
 `loading`, `error`, `empty`, and `disabled`. Focus must be visible and keyboard
@@ -251,6 +249,13 @@ navigation supported.
 | `/reset/complete/` | Confirms password change success |
 | `/dashboard/` | Requires an authenticated staff user; displays records scoped to an active admin organization membership |
 | `/dashboard/sections/<slug>/` | Staff-only shared Coming Soon page for unbuilt sections |
+| `/dashboard/practice/` | Authenticated participant practice home |
+| `/dashboard/practice/play/` | Participant round screen |
+| `/dashboard/practice/league/board/` | Participant team league board |
+| `/learn/` | Published learning paths |
+| `/learn/modules/` | Published learning modules |
+| `/learn/labs/` | Visible active Email Safety Labs |
+| `/admin/learn/learningpath/` | Django admin learning-path management |
 
 Sign-up, login, and password recovery process credentials through Django
 authentication. Password reset links expire after one hour.
@@ -355,8 +360,8 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 - Campaign lifecycle, report export, and learner path/module completion
   tracking are not implemented. Learning paths, modules, email labs, attempts,
-  scoring, and lab-level feedback are persisted; path-level progress therefore
-  must not be displayed as if it were tracked.
+  scoring, and lab-level feedback are persisted; path-level progress must not be
+  displayed as if it were tracked.
 - The admin dashboard supports workspace, participant, and team management but
   does not yet include workspace switching or scenario-authoring screens. No
   sample organizations or training records are seeded; an administrator must
