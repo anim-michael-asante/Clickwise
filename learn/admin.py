@@ -18,7 +18,39 @@ from .models import (
 )
 
 
-class LabRedFlagInline(admin.TabularInline):
+class StaffLibraryAdminAccess:
+    """Use the same staff boundary as the Clickwise workspace dashboard."""
+
+    def has_module_permission(self, request):
+        return request.user.is_staff
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_staff
+
+
+class StaffLibraryContentAccess(StaffLibraryAdminAccess):
+    def has_add_permission(self, request):
+        return request.user.is_staff
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_staff
+
+
+class StaffLibraryInlineAccess:
+    def has_add_permission(self, request, obj=None):
+        return request.user.is_staff
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_staff
+
+
+class LabRedFlagInline(StaffLibraryInlineAccess, admin.TabularInline):
     model = EmailLabRedFlag
     extra = 0
 
@@ -26,7 +58,7 @@ class LabRedFlagInline(admin.TabularInline):
         return ('code', 'label', 'element', 'explanation') if obj and obj.is_builtin else ()
 
 
-class LabLinkInline(admin.TabularInline):
+class LabLinkInline(StaffLibraryInlineAccess, admin.TabularInline):
     model = EmailLabLink
     extra = 0
 
@@ -34,7 +66,7 @@ class LabLinkInline(admin.TabularInline):
         return ('display_text', 'real_url', 'is_malicious', 'order') if obj and obj.is_builtin else ()
 
 
-class LabAttachmentInline(admin.TabularInline):
+class LabAttachmentInline(StaffLibraryInlineAccess, admin.TabularInline):
     model = EmailLabAttachment
     extra = 0
 
@@ -42,14 +74,14 @@ class LabAttachmentInline(admin.TabularInline):
         return ('name', 'file_type', 'size_label', 'flagged') if obj and obj.is_builtin else ()
 
 
-class PathLabStepInline(admin.TabularInline):
+class PathLabStepInline(StaffLibraryInlineAccess, admin.TabularInline):
     model = EmailLabPathStep
     extra = 0
     autocomplete_fields = ('lab',)
     fields = ('lab', 'order')
 
 
-class LearningModuleInline(admin.TabularInline):
+class LearningModuleInline(StaffLibraryInlineAccess, admin.TabularInline):
     model = LearningModule
     extra = 0
     fields = (
@@ -60,7 +92,7 @@ class LearningModuleInline(admin.TabularInline):
 
 
 @admin.register(LearningPath)
-class LearningPathAdmin(admin.ModelAdmin):
+class LearningPathAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     change_list_template = 'admin/learn/learningpath/change_list.html'
     list_display = (
         'title', 'category', 'difficulty', 'is_published', 'display_order',
@@ -96,7 +128,7 @@ class LearningPathAdmin(admin.ModelAdmin):
 
 
 @admin.register(LearningModule)
-class LearningModuleAdmin(admin.ModelAdmin):
+class LearningModuleAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     list_display = ('title', 'path', 'is_published', 'display_order', 'updated_at')
     list_filter = ('is_published', 'path__category')
     search_fields = ('title', 'summary', 'content', 'path__title')
@@ -105,7 +137,7 @@ class LearningModuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(EmailLab)
-class EmailLabAdmin(admin.ModelAdmin):
+class EmailLabAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     change_list_template = 'admin/learn/emaillab/change_list.html'
     list_filter = ('is_active', 'is_builtin', 'difficulty', 'category', 'organization')
     search_fields = ('title', 'slug', 'sender_name', 'sender_email', 'subject', 'category')
@@ -273,7 +305,7 @@ class EmailLabAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         if obj and obj.is_builtin:
             return False
-        return super().has_delete_permission(request, obj)
+        return request.user.is_staff
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -282,20 +314,20 @@ class EmailLabAdmin(admin.ModelAdmin):
 
 
 @admin.register(EmailLabPathStep)
-class EmailLabPathStepAdmin(admin.ModelAdmin):
+class EmailLabPathStepAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     list_display = ('path', 'lab', 'order')
     list_filter = ('path', 'lab__difficulty')
 
 
 @admin.register(OrganizationEmailLabVisibility)
-class OrganizationEmailLabVisibilityAdmin(admin.ModelAdmin):
+class OrganizationEmailLabVisibilityAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     list_display = ('organization', 'lab', 'is_hidden', 'updated_at')
     list_filter = ('organization', 'is_hidden')
     search_fields = ('organization__name', 'lab__title')
 
 
 @admin.register(LabAttempt)
-class LabAttemptAdmin(admin.ModelAdmin):
+class LabAttemptAdmin(StaffLibraryAdminAccess, admin.ModelAdmin):
     list_display = ('user', 'lab', 'organization', 'verdict', 'score', 'hints_used', 'status', 'is_scored', 'completed_at')
     list_filter = ('organization', 'lab__difficulty', 'lab', 'status', 'is_scored', 'completed_at')
     search_fields = ('user__username', 'user__email', 'lab__title', 'organization__name')
@@ -313,7 +345,7 @@ class LabAttemptAdmin(admin.ModelAdmin):
 
 
 @admin.register(LabFlagOutcome)
-class LabFlagOutcomeAdmin(admin.ModelAdmin):
+class LabFlagOutcomeAdmin(StaffLibraryAdminAccess, admin.ModelAdmin):
     list_display = ('attempt', 'red_flag', 'found')
     list_filter = ('found', 'red_flag__lab__difficulty', 'red_flag__lab')
     search_fields = ('attempt__user__username', 'red_flag__label')

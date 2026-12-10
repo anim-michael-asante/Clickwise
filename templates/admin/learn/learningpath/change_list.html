@@ -1,7 +1,7 @@
 {% extends 'game/base_app.html' %}
-{% load static %}
+{% load static lucide %}
 {% block title %}Learning library | Clickwise{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/admin-library.css' %}?v=1">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/admin-library.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="library-admin" aria-labelledby="library-heading">
   <header class="library-admin-heading">
@@ -11,20 +11,25 @@
       <p>Create learning paths, organize modules, and publish safe email labs for every player.</p>
     </div>
     <div class="library-admin-actions">
-      <a class="library-button library-button-secondary" href="{% url 'admin:learn_learningmodule_add' %}">Add module</a>
-      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_add' %}">Create email lab</a>
-      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_changelist' %}">Manage labs</a>
-      <a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_import' %}">Import labs</a>
-      <a class="library-button library-button-primary" href="{% url 'admin:learn_learningpath_add' %}"><span aria-hidden="true">+</span> New learning path</a>
+      <a class="library-button library-button-primary" href="{% url 'admin:learn_learningpath_add' %}">{% lucide 'plus' %}<span>New learning path</span></a>
+      <details class="library-more-actions">
+        <summary>{% lucide 'ellipsis' %}<span>More actions</span>{% lucide 'chevron-down' 'library-actions-chevron' %}</summary>
+        <div class="library-actions-menu" aria-label="More learning library actions">
+          <a href="{% url 'admin:learn_learningmodule_add' %}">{% lucide 'book-plus' %}<span>Add module</span></a>
+          <a href="{% url 'admin:learn_emaillab_add' %}">{% lucide 'mail-plus' %}<span>Create email lab</span></a>
+          <a href="{% url 'admin:learn_emaillab_changelist' %}">{% lucide 'list' %}<span>Manage labs</span></a>
+          <a href="{% url 'admin:learn_emaillab_import' %}">{% lucide 'upload' %}<span>Import labs</span></a>
+        </div>
+      </details>
     </div>
   </header>
   {% if messages %}<div class="library-messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
 
   <section class="library-metrics" aria-label="Learning library totals">
-    <article><span>All paths</span><strong>{{ library_path_count }}</strong></article>
-    <article><span>Published paths</span><strong>{{ library_published_path_count }}</strong></article>
-    <article><span>Modules</span><strong>{{ library_module_count }}</strong></article>
-    <article><span>Email labs</span><strong>{{ library_lab_count }}</strong></article>
+    <article class="library-metric library-metric-paths"><span class="library-metric-icon" aria-hidden="true">{% lucide 'book-open' %}</span><div><span>All paths</span><strong>{{ library_path_count }}</strong></div></article>
+    <article class="library-metric library-metric-published"><span class="library-metric-icon" aria-hidden="true">{% lucide 'circle-check' %}</span><div><span>Published paths</span><strong>{{ library_published_path_count }}</strong></div></article>
+    <article class="library-metric library-metric-modules"><span class="library-metric-icon" aria-hidden="true">{% lucide 'layers-3' %}</span><div><span>Modules</span><strong>{{ library_module_count }}</strong></div></article>
+    <article class="library-metric library-metric-labs"><span class="library-metric-icon" aria-hidden="true">{% lucide 'mail' %}</span><div><span>Email labs</span><strong>{{ library_lab_count }}</strong></div></article>
   </section>
 
   <section class="library-list-panel" aria-labelledby="paths-heading">
@@ -34,7 +39,7 @@
     </div>
     <form class="library-search" method="get" role="search">
       <label for="library-search-input">Search paths</label>
-      <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="library-search-input" type="search" name="q" value="{{ cl.query }}" placeholder="Search by path, category, or description"><button type="submit">Search</button></div>
+      <div>{% lucide 'search' %}<input id="library-search-input" type="search" name="q" value="{{ cl.query }}" placeholder="Search by path, category, or description"><button type="submit">{% lucide 'search' %}<span>Search</span></button></div>
     </form>
 
     {% if cl.result_list %}
@@ -48,9 +53,9 @@
             <td>{{ path.category }}</td>
             <td><span class="library-difficulty library-difficulty--{{ path.difficulty }}">{{ path.get_difficulty_display }}</span></td>
             <td><span class="library-module-count">{{ path.module_count }}</span><span class="library-module-subcount">{{ path.published_module_count }} modules · {{ path.lab_step_count }} labs</span></td>
-            <td>{% if path.is_published %}<span class="library-status library-status--published">Published</span>{% else %}<span class="library-status library-status--draft">Draft</span>{% endif %}</td>
+            <td>{% if path.is_published %}<span class="library-status library-status--published">{% lucide 'circle-check' %}<span>Published</span></span>{% else %}<span class="library-status library-status--draft">{% lucide 'file-edit' %}<span>Draft</span></span>{% endif %}</td>
             <td>{{ path.updated_at|date:'M j, Y' }}</td>
-            <td><a class="library-edit-link" href="{% url 'admin:learn_learningpath_change' path.pk %}">Edit <span aria-hidden="true">→</span></a></td>
+            <td><a class="library-edit-link" href="{% url 'admin:learn_learningpath_change' path.pk %}" aria-label="Edit {{ path.title }}">{% lucide 'pencil' %}<span>Edit</span></a></td>
           </tr>
         {% endfor %}
         </tbody>
@@ -60,7 +65,7 @@
     <div class="library-empty-state">
       <span class="library-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h6"/></svg></span>
       {% if cl.query %}<h3>No paths match this search</h3><p>Try a different name or category.</p><a class="library-button library-button-secondary" href="{% url 'admin:learn_learningpath_changelist' %}">Clear search</a>
-      {% else %}<h3>Your learning library is ready</h3><p>Create a learning path, add modules, and publish them when they are ready for players.</p><a class="library-button library-button-primary" href="{% url 'admin:learn_learningpath_add' %}">Create your first path</a>{% endif %}
+      {% else %}<h3>Your learning library is ready</h3><p>Create a learning path, add modules, and publish them when they are ready for players.</p><div class="library-empty-actions"><a class="library-button library-button-primary" href="{% url 'admin:learn_learningpath_add' %}">{% lucide 'plus' %}<span>Create your first path</span></a><a class="library-button library-button-secondary" href="{% url 'admin:learn_emaillab_add' %}">{% lucide 'mail-plus' %}<span>Create an email lab</span></a></div>{% endif %}
     </div>
     {% endif %}
   </section>

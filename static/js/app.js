@@ -81,7 +81,7 @@ document.addEventListener("click", (event) => {
   const sectionLink = target.closest("[data-section]");
   if (sectionLink) {
     const section = sectionLink.dataset.section;
-    if (section.toLowerCase() === "participants") {
+    if (["participants", "learning library"].includes(section.toLowerCase())) {
       return;
     }
     if (dashboardContent && comingSoonView) {
