@@ -1,2 +1,26 @@
 {% load lucide %}
-<section id="lab-stage" class="lab-feedback" aria-live="polite"><div class="feedback-status{% if not correct %} is-wrong{% endif %}">{% if correct %}<span class="feedback-icon">✓</span><div><p class="section-kicker">GOOD CALL</p><h2>{% if score.verdict_correct %}You read the message well{% else %}Nice flag spotting{% endif %}</h2></div>{% else %}<span class="feedback-icon">!</span><div><p class="section-kicker">A LEARNING MOMENT</p><h2>Here’s what to look for next time</h2></div>{% endif %}</div><p class="feedback-explanation">{{ lab.explanation }}</p><div class="feedback-columns"><section><h3>Red flags</h3><ul>{% for flag in red_flags %}<li class="{% if flag.code in score.found_codes %}flag-found{% else %}flag-missed{% endif %}"><strong>{{ flag.label }}</strong><span>{{ flag.explanation }}</span></li>{% empty %}<li>No specific red flags were configured for this message.</li>{% endfor %}</ul></section><section><h3>Safer next step</h3><p>{{ lab.safe_action }}</p>{% if lab.mitre_attack %}<p class="mitre-label">MITRE ATT&amp;CK: {{ lab.mitre_attack }}</p>{% endif %}</section></div><div class="feedback-score"><span>{% if attempt.is_scored %}Points earned{% else %}Practice score (already earned){% endif %}</span><strong>+{{ attempt.score }}</strong></div><a class="lab-primary" href="{% url 'learn:lab-result' attempt.pk %}">Review result {% lucide 'arrow-right' %}</a><a class="lab-secondary" href="{% url 'learn:random-lab' %}">Try another lab</a></section>
+<section id="lab-stage" class="lab-feedback" aria-live="polite">
+  <div class="feedback-status{% if not correct %} is-wrong{% endif %}">
+    <span class="feedback-icon" aria-hidden="true">{% if correct %}{% lucide 'check' %}{% else %}{% lucide 'x' %}{% endif %}</span>
+    <div>
+      <p class="section-kicker">{% if correct %}CORRECT CHOICE{% else %}NOT QUITE{% endif %}</p>
+      <h2>{% if correct %}Correct — this message is {{ correct_verdict_display }}{% else %}This message is {{ correct_verdict_display }}{% endif %}</h2>
+    </div>
+  </div>
+  <p class="verdict-comparison">You chose <strong>{{ selected_verdict_display }}</strong>. {% if correct %}That’s right.{% else %}The correct answer is <strong>{{ correct_verdict_display }}</strong>.{% endif %}</p>
+  <div class="feedback-explanation"><strong>Why:</strong> {{ lab.explanation }}</div>
+  <div class="feedback-columns">
+    <section>
+      <h3>Red flags</h3>
+      <ul>{% for flag in red_flags %}<li class="{% if flag.code in score.found_codes %}flag-found{% else %}flag-missed{% endif %}"><strong>{{ flag.label }}</strong><span>{{ flag.explanation }}</span></li>{% empty %}<li>No specific red flags were configured for this message.</li>{% endfor %}</ul>
+    </section>
+    <section>
+      <h3>Safer next step</h3>
+      <p>{{ lab.safe_action }}</p>
+      {% if lab.mitre_attack %}<p class="mitre-label">MITRE ATT&amp;CK: {{ lab.mitre_attack }}</p>{% endif %}
+    </section>
+  </div>
+  <div class="feedback-score"><span>{% if attempt.is_scored %}Points earned{% else %}Practice score (already earned){% endif %}</span><strong>+{{ attempt.score }}</strong></div>
+  <a class="lab-primary" href="{% url 'learn:lab-result' attempt.pk %}">Review result {% lucide 'arrow-right' %}</a>
+  <a class="lab-secondary" href="{% url 'learn:random-lab' %}">Try another lab</a>
+</section>

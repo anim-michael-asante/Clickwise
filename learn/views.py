@@ -22,6 +22,10 @@ from .models import (
 from .scoring import score_lab_attempt
 
 
+def _verdict_label(verdict):
+    return 'Phishing' if verdict == 'phishing' else 'Clean'
+
+
 def _participant_page(view):
     @login_required
     @wraps(view)
@@ -274,6 +278,8 @@ def lab_submit(request, slug):
     context = {
         'lab': lab, 'attempt': attempt, 'score': score,
         'red_flags': lab.red_flags.all(), 'correct': verdict == lab.correct_verdict,
+        'selected_verdict_display': _verdict_label(verdict),
+        'correct_verdict_display': _verdict_label(lab.correct_verdict),
     }
     if request.headers.get('HX-Request') == 'true':
         return render(request, 'learn/_lab_feedback.html', context)
@@ -295,6 +301,8 @@ def lab_result(request, attempt_id):
     return render(request, 'learn/lab_result.html', {
         'lab': attempt.lab, 'attempt': attempt, 'score': score,
         'red_flags': attempt.lab.red_flags.all(), 'correct': score.correct_verdict,
+        'selected_verdict_display': _verdict_label(attempt.verdict),
+        'correct_verdict_display': _verdict_label(attempt.lab.correct_verdict),
         'page_title': 'Lab feedback', **_learning_context(request, 'modules'),
     })
 

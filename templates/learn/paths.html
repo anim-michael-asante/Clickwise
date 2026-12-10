@@ -59,7 +59,7 @@
   {% if paths %}
   <div class="path-grid" data-path-grid aria-label="Learning paths">
     {% for path in paths %}
-    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} lessons, {{ path.estimated_minutes }} minutes" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.get_difficulty_display|lower }}" data-status="not-started">
+    <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} modules and {{ path.lab_lessons }} email labs, {{ path.estimated_minutes }} minutes" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.get_difficulty_display|lower }}" data-status="not-started">
       <div class="path-art path-art--{{ path.difficulty|lower }}">
         <span class="path-category">{{ path.category }}</span>
         {% lucide 'book-open-check' 'path-icon' %}
@@ -69,7 +69,7 @@
         <h3 title="{{ path.title }}">{{ path.title }}</h3>
         <p>{{ path.description }}</p>
         {% if path.progress is not None %}<div class="path-progress-wrap"><span>Progress</span><span>{{ path.progress }}%</span><progress class="path-progress" max="100" value="{{ path.progress }}" aria-label="{{ path.progress }} percent complete">{{ path.progress }}%</progress></div>{% endif %}
-        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} learning items</span><span>{% lucide 'clock-3' %}{{ path.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
+        <div class="path-meta"><span>{% lucide 'book-open' %}{{ path.lessons }} {% if path.lessons == 1 %}module{% else %}modules{% endif %}</span><span>{% lucide 'shield-check' %}{{ path.lab_lessons }} {% if path.lab_lessons == 1 %}email lab{% else %}email labs{% endif %}</span><span>{% lucide 'clock-3' %}{{ path.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>
       </div>
     </a>
     {% endfor %}
