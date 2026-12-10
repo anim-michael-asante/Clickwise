@@ -20,7 +20,7 @@
   <div class="path-grid module-grid" aria-label="Published learning modules">
     {% for module in modules %}
     <a class="path-card module-card" href="{% url 'learn:module-detail' module.path.slug module.slug %}">
-      <div class="path-art path-art--{{ module.path.difficulty }}"><span class="path-category">{{ module.path.category }}</span>{% lucide 'book-open-check' 'path-icon' %}</div>
+      <div class="path-art path-art--{{ module.path.difficulty }}">{% if module.path.slug == 'email-safety-labs' %}<img class="path-thumbnail" src="{% static 'images/learning/email-safety-labs-thumbnail.webp' %}" alt="" loading="lazy" decoding="async">{% else %}{% lucide 'book-open-check' 'path-icon' %}{% endif %}<span class="path-category">{{ module.path.category }}</span></div>
       <div class="path-card-content"><div class="path-card-heading"><span class="difficulty difficulty--{{ module.path.difficulty }}">{{ module.path.get_difficulty_display }}</span><span class="module-parent">{{ module.path.title }}</span></div>
         <h3 title="{{ module.title }}">{{ module.title }}</h3><p>{{ module.summary|default:module.path.description }}</p>
         <div class="path-meta"><span>{% lucide 'clock-3' %}{{ module.estimated_minutes }} min</span>{% lucide 'chevron-left' 'path-chevron' %}</div>

@@ -44,7 +44,6 @@
   {% if paths %}<div class="path-controls" aria-label="Search and filter learning paths">
     <label class="path-search"><span class="visually-hidden">Search learning paths</span>{% lucide 'search' %}<input id="path-search" type="search" name="q" placeholder="Search learning paths" autocomplete="off" data-path-search></label>
     <label class="filter-select"><span class="visually-hidden">Filter by difficulty</span><select id="difficulty-filter" data-difficulty-filter><option value="all">Difficulty: All</option><option value="easy">Easy</option><option value="intermediate">Intermediate</option><option value="hard">Hard</option></select>{% lucide 'chevron-down' %}</label>
-    <label class="filter-select"><span class="visually-hidden">Filter by status</span><select id="status-filter" data-status-filter><option value="all">Status: All</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select>{% lucide 'chevron-down' %}</label>
     <p class="results-count" data-results-count aria-live="polite">Showing {{ learning_path_count }} of {{ learning_path_count }} paths</p>
     <button class="clear-filters" type="button" data-clear-filters hidden>Clear filters</button>
   </div>

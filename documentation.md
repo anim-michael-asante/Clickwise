@@ -353,9 +353,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 ## Known Limitations
 
-- Campaign lifecycle, password-reset email delivery, and report export are not
-  implemented. The current Learn catalog is mock content and has no persisted
-  path or lesson progress.
+- Campaign lifecycle, report export, and learner path/module completion
+  tracking are not implemented. Learning paths, modules, email labs, attempts,
+  scoring, and lab-level feedback are persisted; path-level progress therefore
+  must not be displayed as if it were tracked.
 - The admin dashboard supports workspace, participant, and team management but
   does not yet include workspace switching or scenario-authoring screens. No
   sample organizations or training records are seeded; an administrator must
@@ -372,27 +373,54 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
   non-staff users use a shared participant top bar with Home, Learn, Play, and
   League navigation, points and streak indicators, notifications, an account
   menu, and POST-based CSRF-protected logout.
-- `/learn/` is the participant learning-path page. `/learn/path/<slug>/` and
-  the Learn tab placeholders resolve to a shared Coming Soon page. The Learn
-  views require authentication and redirect staff accounts to the dashboard.
-- The Learn catalog is presentation-only content in `learn/mock.py`. It contains
-  12 paths. No learner-specific progress is shown until it can be stored and
-  calculated from real activity. No LearningPath, PathModule, or
-  PathProgress models, migrations, or APIs were added; these wait for UI
-  approval.
+- `/learn/` lists published `LearningPath` records. `/learn/modules/` lists
+  published modules, `/learn/path/<slug>/` shows a path's published modules and
+  visible labs, and `/learn/path/<path-slug>/module/<module-slug>/` shows a
+  published module and its active labs. `/learn/labs/` lists active labs;
+  individual lab routes provide a sandboxed inbox and feedback. Learn pages
+  require authentication and redirect staff accounts to the dashboard.
+- `LearningPath`, `LearningModule`, `EmailLab`, path steps, attempts, links,
+  attachments, red flags, and outcomes are database-backed Django models.
+  `python manage.py load_phishing_labs` explicitly loads or refreshes the
+  fictional built-in Email Safety Labs path, module, and 60 labs. The command
+  is idempotent. Draft paths/modules and inactive labs are not shown to players.
+- Email lab visibility is limited to active global labs and active labs for the
+  participant's organization, less labs hidden for that organization. The
+  correct verdict and explanation are rendered only after an answer is
+  submitted. Answer correctness and scores are calculated server-side.
 - Search and difficulty filters combine in the browser. Their data is
   emitted with Django's `json_script` filter; user-facing text remains
   autoescaped and the JavaScript uses `textContent`. The page has no inline
   executable scripts, style attributes, or event-handler attributes.
-- Card links, placeholder tabs, profile, settings, and footer links all resolve
-  to pages. The participant Learn shell uses Clickwise colors and Lucide SVGs,
-  with mobile navigation and responsive 1, 2, 3, and 4-column card layouts.
+- The participant Learn shell uses Clickwise colors and Lucide SVGs, with
+  mobile navigation and responsive 1, 2, 3, and 4-column card layouts. Quizzes,
+  glossary, and Ghana scams tabs are placeholders; profile/settings and footer
+  links currently use the shared Coming Soon page.
 - Participant navigation points and streak are calculated from the signed-in
-  user's saved attempts. Learn-page path progress is hidden until persisted
-  tracking is implemented. Learn-page visual behavior is checked through Django rendering tests
-  and CSS breakpoint review; browser screenshots at specific widths have not
-  been captured.
+  user's saved activity. Learning-path/module completion progress is not
+  persisted yet and must remain hidden. Email labs implement easy/medium/hard
+  unlock thresholds and avoid awarding points more than once per lab.
 - The shared participant stylesheet applies an explicit dark surface and
   readable text colors to practice screens, styles the team-code form, and
   honors `hidden` for the Learn no-results panel so it appears only when the
   combined filters return no paths.
+
+## Design Principles
+
+- Keep the documented palette unchanged: Bright Teal Blue is the primary
+  action/focus color, Scarlet Rush is reserved for errors and warnings, and Tea
+  Green is a supporting positive highlight. Neutral surfaces and readable text
+  carry content. Never rely on color alone to communicate a result.
+- Use DM Sans for body copy and Sora for participant learning headings. Keep
+  spacing, card, badge, and icon patterns consistent with the participant shell.
+- Give each screen one clear primary action; group long catalogs and tables;
+  disclose message headers and optional hints on demand.
+- Use familiar inbox patterns for simulated email. Keep simulated destinations
+  non-navigable, and show the real destination only in the safe reveal control.
+- Give immediate, visible feedback for answers, saving, errors, and empty
+  states. State the chosen and correct answer in text and pair status icons with
+  labels.
+- Preserve visible keyboard focus, semantic headings/labels, touch targets of
+  at least 44px, reduced-motion support, and layouts that work from 360px up.
+- Derive progress, scores, unlocks, and tenant visibility from server data;
+  never fabricate player progress or expose another organization's records.
