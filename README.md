@@ -1,30 +1,21 @@
-# Clickwise
+<div align="center">
+  <img src="Mascot/click-wise-thumbnail-transparent.png" alt="Clickwise mascot" width="190">
+  <h1>Clickwise</h1>
+  <p><strong>Train your eye. Catch the phish.</strong></p>
+  <p>A security-awareness app for practicing with fictional emails, learning the warning signs, and improving together.</p>
+</div>
 
-![Clickwise mascot](Mascot/click-wise-thumbnail.webp)
+## What you can do
 
-Clickwise is a Django security-awareness platform for practicing how to spot
-phishing. Participants review fictional emails, get feedback, and build points
-in workspace leagues. Staff can manage workspaces, participants, and teams.
+- **Practice:** Assess simulated emails and get instant feedback and scoring.
+- **Learn:** Work through learning paths and sandboxed Email Safety Labs.
+  Simulated links are inert; the answer key appears after you submit a verdict.
+- **Manage:** Staff can manage workspaces, participants, and teams, and view
+  all-time and weekly league tables.
 
-## What's included
+## Run locally
 
-- **Practice rounds:** Participants assess simulated emails and receive
-  server-checked results and scoring.
-- **Email Safety Labs:** A sandboxed inbox with immediate feedback, red-flag
-  explanations, and simulated links that cannot navigate to real websites.
-- **Learning paths:** Published paths and modules organize learning content
-  and Labs.
-- **Workspace management:** Staff dashboards, participant and team
-  management, and all-time and weekly league tables.
-- **Account security:** Django authentication, sign-up protections, and
-  security-focused defaults.
-
-## Get started
-
-You'll need Python compatible with the Django version in `requirements.txt`.
-
-From the repository root, create and activate a virtual environment, install
-dependencies, and enable Django’s local development settings:
+Requires Python compatible with the Django version in `requirements.txt`.
 
 ```powershell
 python -m venv .venv
@@ -36,68 +27,49 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-On macOS or Linux, activate the environment with
-`source .venv/bin/activate` and set `DJANGO_DEBUG=true` in your shell before
-running the Django commands. Alternatively, put `DJANGO_DEBUG=true` in a
-project-root `.env` file; the app loads it without overriding shell variables.
+Visit `http://127.0.0.1:8000/`. On macOS or Linux, activate with
+`source .venv/bin/activate` and set `DJANGO_DEBUG=true` in your shell first.
+You can also set it in a project-root `.env` file. No demo users, workspaces,
+or training content are loaded automatically.
 
-Open `http://127.0.0.1:8000/` to sign in or create an account. The Django admin
-is at `/admin/`. No sample users, workspaces, or training content are loaded
-automatically.
+Run tests with `python manage.py test`.
 
-Run the test suite with:
+<details>
+<summary>Optional sample training content</summary>
 
-```powershell
-python manage.py test
-```
-
-## Optional training content
-
-Email Safety Labs are distinct from scored practice-round scenarios. To load
-or refresh the built-in learning path and 60 fictional Labs, run:
+Load or refresh the 60 fictional Email Safety Labs and their learning path:
 
 ```powershell
 python manage.py load_phishing_labs
 ```
 
-This command is idempotent and only runs when explicitly requested. Labs use
-fictional sender and recipient addresses and reserved `.test`, `.example`, or
-`.invalid` domains. Simulated links are inert, and the answer key is shown only
-after a participant submits a verdict.
-
-To load the five optional practice scenarios into an existing workspace, run:
+To load the five optional practice scenarios into an existing workspace:
 
 ```powershell
 python manage.py load_practice_scenarios <workspace-id>
 ```
 
-Replace `<workspace-id>` with the workspace's database ID. Do not use real
-organization domains or clickable links in training content.
+Both commands require an intentional run. Training emails must use fictional
+addresses and reserved `.test`, `.example`, or `.invalid` domains.
 
-## Configuration
+</details>
 
-For local development, set `DJANGO_DEBUG=true`. A development secret key is
-generated automatically when `DJANGO_SECRET_KEY` is not set.
+<details>
+<summary>Production configuration</summary>
 
-Before deploying, configure:
+Set `DJANGO_DEBUG=false` and configure `DJANGO_SECRET_KEY`,
+`DJANGO_ALLOWED_HOSTS`, `DJANGO_CACHE_URL` (shared Redis), `DJANGO_EMAIL_HOST`,
+and `DJANGO_DEFAULT_FROM_EMAIL` (verified sender). SMTP options are
+`DJANGO_EMAIL_USER`, `DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_PORT`,
+`DJANGO_EMAIL_USE_TLS`, and `DJANGO_EMAIL_USE_SSL`; TLS and SSL cannot both be
+enabled.
 
-- `DJANGO_DEBUG=false`
-- `DJANGO_SECRET_KEY`
-- `DJANGO_ALLOWED_HOSTS` (comma-separated hostnames)
-- `DJANGO_CACHE_URL` (a shared Redis URL)
-- `DJANGO_EMAIL_HOST` and `DJANGO_DEFAULT_FROM_EMAIL` (a verified sender)
+`PHISHING_LAB_UNLOCK_THRESHOLD` defaults to 15 and accepts values from 1 to 20.
+Sign-up attempts are limited to five per IP per hour using `REMOTE_ADDR`. A
+reverse proxy must overwrite untrusted forwarding headers.
 
-SMTP credentials and options can also be set with `DJANGO_EMAIL_USER`,
-`DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USE_TLS`, and
-`DJANGO_EMAIL_USE_SSL`. TLS and SSL must not both be enabled.
+</details>
 
-Email Safety Lab difficulty unlocks use
-`PHISHING_LAB_UNLOCK_THRESHOLD`, which defaults to 15 and accepts values from
-1 to 20. Production sign-up attempts are limited to five per IP per hour. If
-the app runs behind a reverse proxy, configure it to overwrite untrusted
-forwarding headers; the rate limit uses `REMOTE_ADDR`.
+## More
 
-## Documentation
-
-- [Project documentation](documentation.md)
-- [Security policy](SECURITY.md)
+[Project documentation](documentation.md) · [Security policy](SECURITY.md)
