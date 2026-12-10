@@ -103,3 +103,22 @@ class AuthPageRouteTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(get_user_model().objects.filter(username='avery_lee').exists())
+
+
+class BrandedNotFoundTests(TestCase):
+    def test_unmatched_url_uses_branded_not_found_page(self):
+        for debug in (True, False):
+            with self.subTest(debug=debug), override_settings(DEBUG=debug):
+                response = self.client.get('/login/da')
+
+                self.assertEqual(response.status_code, 404)
+                self.assertContains(
+                    response,
+                    'We can’t find that page',
+                    status_code=404,
+                )
+                self.assertContains(
+                    response,
+                    '/static/images/mascot/click-wise-thumbnail-transparent.png',
+                    status_code=404,
+                )

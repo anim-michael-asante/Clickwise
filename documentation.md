@@ -202,6 +202,17 @@ Validation errors, unavailable campaign data, loading behavior, and empty
 campaign/report states should be explained clearly rather than shown as blank
 screens.
 
+### Error and maintenance pages
+
+Django's production error handlers can render the project templates
+`400.html`, `403.html`, `404.html`, and `500.html`. The shared design and mascot
+are in `templates/errors/base.html` and `static/images/mascot/`. The standalone
+`static/maintenance.html` page is available at `/static/maintenance.html` for a
+maintenance window or static-host fallback; it offers retry and home actions.
+A final catch-all URL renders the branded 404 for unmatched paths in both
+development and production, while Django's technical debug pages remain
+available for server exceptions in development.
+
 ## Planned Capabilities
 
 - Admin-managed campaigns and approved, editable scenario templates.

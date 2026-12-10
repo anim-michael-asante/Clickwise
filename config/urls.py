@@ -26,6 +26,7 @@ from accounts.views import (
     SignUpView,
     home,
 )
+from config.views import branded_not_found
 
 urlpatterns = [
     path('', home, name='home'),
@@ -56,3 +57,7 @@ urlpatterns = [
     path('learn/', include('learn.urls')),
     path('admin/', admin.site.urls),
 ]
+
+urlpatterns.append(
+    path('<path:unmatched_path>', branded_not_found, name='branded-404'),
+)
