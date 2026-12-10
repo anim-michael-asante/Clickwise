@@ -2,6 +2,10 @@
 
 **Train your eye. Catch the phish.**
 
+<p align="center">
+  <img src="Mascot/click-wise-thumbnail-transparent.png" alt="Clickwise mascot holding a magnifying glass" width="220">
+</p>
+
 Clickwise is a Django security-awareness platform for practicing how to spot
 phishing. Participants assess fictional emails, get immediate explanations, and
 build points in their workspace league. Staff manage participants, teams, and
