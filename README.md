@@ -1,51 +1,103 @@
 # Clickwise
-Clickwise is a Django security-awareness platform that trains people to spot phishing. Users judge simulated emails, learn the red flags from instant feedback, and compete on a private league table. Admins get a dashboard to track progress and manage scenarios.
 
-## Environment configuration
+![Clickwise mascot](Mascot/click-wise-thumbnail.webp)
 
-Set `DJANGO_DEBUG=true` only for local development. Production must set
-`DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`,
-`DJANGO_CACHE_URL` (a shared Redis URL), `DJANGO_EMAIL_HOST`, and
-`DJANGO_DEFAULT_FROM_EMAIL` (a verified sender). SMTP can be
-configured with `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USER`,
-`DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_USE_TLS`, `DJANGO_EMAIL_USE_SSL`, and
-`DJANGO_DEFAULT_FROM_EMAIL`. Signup attempts are limited to five per IP per
-hour; the IP is read from `REMOTE_ADDR`, so any reverse proxy must overwrite
-untrusted forwarding headers.
+Clickwise is a Django security-awareness platform for practicing how to spot
+phishing. Participants review fictional emails, get feedback, and build points
+in workspace leagues. Staff can manage workspaces, participants, and teams.
 
-## Email Safety Labs
+## What's included
 
-Email Safety Labs are separate from scored practice-round Scenarios. Lab emails
-are sanitized and shown in a sandboxed inbox; simulated links are inert and can
-only reveal their fictional destination. The answer key is sent only after a
-participant submits a verdict. A user earns points for a lab only once; retries
-remain available for practice. Published global labs are visible to all players,
-while organization-specific labs and hide settings are scoped to their workspace.
+- **Practice rounds:** Participants assess simulated emails and receive
+  server-checked results and scoring.
+- **Email Safety Labs:** A sandboxed inbox with immediate feedback, red-flag
+  explanations, and simulated links that cannot navigate to real websites.
+- **Learning paths:** Published paths and modules organize learning content
+  and Labs.
+- **Workspace management:** Staff dashboards, participant and team
+  management, and all-time and weekly league tables.
+- **Account security:** Django authentication, sign-up protections, and
+  security-focused defaults.
 
-Apply the learning-library migration before using Labs:
+## Get started
+
+You'll need Python compatible with the Django version in `requirements.txt`.
+
+From the repository root, create and activate a virtual environment, install
+dependencies, and enable Django’s local development settings:
 
 ```powershell
-python manage.py migrate learn
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:DJANGO_DEBUG = "true"
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
 ```
 
-The fixture contains 60 fictional labs (20 per difficulty, including five
-legitimate messages at each level). It is not loaded automatically. To seed or
-refresh the built-in path and lab set intentionally, run:
+On macOS or Linux, activate the environment with
+`source .venv/bin/activate` and set `DJANGO_DEBUG=true` in your shell before
+running the Django commands. Alternatively, put `DJANGO_DEBUG=true` in a
+project-root `.env` file; the app loads it without overriding shell variables.
+
+Open `http://127.0.0.1:8000/` to sign in or create an account. The Django admin
+is at `/admin/`. No sample users, workspaces, or training content are loaded
+automatically.
+
+Run the test suite with:
+
+```powershell
+python manage.py test
+```
+
+## Optional training content
+
+Email Safety Labs are distinct from scored practice-round scenarios. To load
+or refresh the built-in learning path and 60 fictional Labs, run:
 
 ```powershell
 python manage.py load_phishing_labs
 ```
 
-The command is idempotent. Built-in labs are read-only in the admin. Admins can
-create global labs, attach them to a published module, assign them as ordered
-steps in a learning path, preview the sanitized inbox and private answer key,
-duplicate a lab as a draft, and import/export JSON from the Email Labs admin.
-Scored completions and missed red flags are available through the read-only
-attempt and flag-outcome admin lists. The dashboard shows workspace lab
-completions and earned points.
+This command is idempotent and only runs when explicitly requested. Labs use
+fictional sender and recipient addresses and reserved `.test`, `.example`, or
+`.invalid` domains. Simulated links are inert, and the answer key is shown only
+after a participant submits a verdict.
 
-Medium labs unlock after `PHISHING_LAB_UNLOCK_THRESHOLD` scored Easy labs;
-Hard labs unlock after the same number of scored Medium labs. The setting
-defaults to 15 and accepts values from 1 to 20. All domains used in lab email
-addresses and URLs must end in the reserved `.test`, `.example`, or `.invalid`
-suffixes. Do not add real organization domains or clickable links.
+To load the five optional practice scenarios into an existing workspace, run:
+
+```powershell
+python manage.py load_practice_scenarios <workspace-id>
+```
+
+Replace `<workspace-id>` with the workspace's database ID. Do not use real
+organization domains or clickable links in training content.
+
+## Configuration
+
+For local development, set `DJANGO_DEBUG=true`. A development secret key is
+generated automatically when `DJANGO_SECRET_KEY` is not set.
+
+Before deploying, configure:
+
+- `DJANGO_DEBUG=false`
+- `DJANGO_SECRET_KEY`
+- `DJANGO_ALLOWED_HOSTS` (comma-separated hostnames)
+- `DJANGO_CACHE_URL` (a shared Redis URL)
+- `DJANGO_EMAIL_HOST` and `DJANGO_DEFAULT_FROM_EMAIL` (a verified sender)
+
+SMTP credentials and options can also be set with `DJANGO_EMAIL_USER`,
+`DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USE_TLS`, and
+`DJANGO_EMAIL_USE_SSL`. TLS and SSL must not both be enabled.
+
+Email Safety Lab difficulty unlocks use
+`PHISHING_LAB_UNLOCK_THRESHOLD`, which defaults to 15 and accepts values from
+1 to 20. Production sign-up attempts are limited to five per IP per hour. If
+the app runs behind a reverse proxy, configure it to overwrite untrusted
+forwarding headers; the rate limit uses `REMOTE_ADDR`.
+
+## Documentation
+
+- [Project documentation](documentation.md)
+- [Security policy](SECURITY.md)

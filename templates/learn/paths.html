@@ -61,8 +61,9 @@
     {% for path in paths %}
     <a class="path-card" href="{% url 'learn:path-detail' path.slug %}" aria-label="{{ path.title }}, {{ path.get_difficulty_display }}, {{ path.lessons }} modules and {{ path.lab_lessons }} email labs, {{ path.estimated_minutes }} minutes" data-path-card data-path-slug="{{ path.slug }}" data-difficulty="{{ path.get_difficulty_display|lower }}" data-status="not-started">
       <div class="path-art path-art--{{ path.difficulty|lower }}">
+        {% if path.slug == 'email-safety-labs' %}<img class="path-thumbnail" src="{% static 'images/learning/email-safety-labs-thumbnail.webp' %}" alt="" loading="lazy" decoding="async">{% endif %}
         <span class="path-category">{{ path.category }}</span>
-        {% lucide 'book-open-check' 'path-icon' %}
+        {% if path.slug != 'email-safety-labs' %}{% lucide 'book-open-check' 'path-icon' %}{% endif %}
       </div>
       <div class="path-card-content">
         <div class="path-card-heading"><span class="difficulty difficulty--{{ path.difficulty|lower }}">{{ path.difficulty }}</span>{% if path.slug == 'phishing-101' and not has_progress %}<span class="start-here">Start here</span>{% endif %}</div>
