@@ -44,18 +44,16 @@
   </article>
 
   <p class="play-prompt">What would you do with this email?</p>
-  <form class="answer-actions" method="post" action="/round/answer/"
-    hx-post="/round/answer/" hx-target="#player-screen" hx-swap="innerHTML"
-    hx-indicator=".answer-loading" hx-disabled-elt="find button">
-    <button class="button-answer button-phishing" type="submit" name="answer" value="phishing">
+  <div class="answer-actions" aria-label="Practice answer preview">
+    <button class="button-answer button-phishing" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
       <span>Phishing</span>
     </button>
-    <button class="button-answer button-legitimate" type="submit" name="answer" value="legitimate">
+    <button class="button-answer button-legitimate" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
       <span>Legit</span>
     </button>
-  </form>
+  </div>
   <p class="answer-loading htmx-indicator" role="status">Checking your answer…</p>
   <p class="play-helper">You can’t open links here. Tap one to check where it goes.</p>
 </section>

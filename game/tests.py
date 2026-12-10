@@ -491,6 +491,15 @@ class DashboardDataTests(TestCase):
             plan=cls.plan,
             created_by=cls.admin,
         )
+        other_participant = user_model.objects.create_user(
+            username='other_workspace_participant',
+            password='test-only-password',
+        )
+        OrganizationMembership.objects.create(
+            organization=other_organization,
+            user=other_participant,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
         other_category = ScenarioCategory.objects.create(
             organization=other_organization,
             name='Other',
@@ -511,6 +520,8 @@ class DashboardDataTests(TestCase):
         stats = response.context['stats']
         self.assertEqual(stats['participants'], 1)
         self.assertEqual(stats['participants_added'], 1)
+        self.assertEqual(stats['total_users'], 1)
+        self.assertEqual(stats['new_users'], 1)
         self.assertEqual(stats['scenarios'], 2)
         self.assertEqual(stats['phishing_scenarios'], 1)
         self.assertEqual(stats['legitimate_scenarios'], 1)

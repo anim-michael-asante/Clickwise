@@ -19,35 +19,35 @@ from .models import (
 
 
 class StaffLibraryAdminAccess:
-    """Use the same staff boundary as the Clickwise workspace dashboard."""
+    """Keep the global learning library and its results platform-admin only."""
 
     def has_module_permission(self, request):
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def has_view_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
 
 class StaffLibraryContentAccess(StaffLibraryAdminAccess):
     def has_add_permission(self, request):
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def has_change_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def has_delete_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
 
 class StaffLibraryInlineAccess:
     def has_add_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def has_change_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def has_delete_permission(self, request, obj=None):
-        return request.user.is_staff
+        return request.user.is_superuser
 
 
 class LabRedFlagInline(StaffLibraryInlineAccess, admin.TabularInline):
@@ -305,7 +305,7 @@ class EmailLabAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         if obj and obj.is_builtin:
             return False
-        return request.user.is_staff
+        return request.user.is_superuser
 
     def save_model(self, request, obj, form, change):
         if not change:

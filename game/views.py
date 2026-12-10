@@ -618,14 +618,19 @@ def _dashboard_context(user):
     }
     today = timezone.localdate()
     month_start = today.replace(day=1)
-    signup_users = User._default_manager.filter(is_staff=False, is_superuser=False)
-    stats.update({
-        'total_users': signup_users.count(),
-        'new_users': signup_users.filter(
-            date_joined__gte=_day_start(month_start),
-            date_joined__lt=_day_start(today + timedelta(days=1)),
-        ).count(),
-    })
+    if organization is not None:
+        participant_memberships = OrganizationMembership.objects.filter(
+            organization=organization,
+            is_active=True,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        stats.update({
+            'total_users': participant_memberships.count(),
+            'new_users': participant_memberships.filter(
+                joined_at__gte=_day_start(month_start),
+                joined_at__lt=_day_start(today + timedelta(days=1)),
+            ).count(),
+        })
 
     from learn.models import LabAttempt
     lab_aggregate = LabAttempt.objects.filter(

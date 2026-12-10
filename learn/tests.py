@@ -198,8 +198,8 @@ class EmailLabTests(TestCase):
         )
         completed = self.make_lab('progress-completed', category='Completed category')
         underway = self.make_lab('progress-underway', title='Current practice item')
-        medium = self.make_lab('progress-medium', difficulty='medium')
-        hard = self.make_lab('progress-hard', difficulty='hard')
+        medium = self.make_lab('progress-medium', title='Medium practice item', difficulty='medium')
+        hard = self.make_lab('progress-hard', title='Locked hard practice item', difficulty='hard')
         labs = (completed, underway, medium, hard)
         for order, lab in enumerate(labs, start=1):
             EmailLabPathStep.objects.create(path=path, lab=lab, order=order)
@@ -357,10 +357,33 @@ class EmailLabTests(TestCase):
         self.assertContains(response, 'Create email lab')
         self.assertContains(response, 'Import labs')
 
-    def test_admin_preview_is_staff_only(self):
+    def test_workspace_staff_cannot_access_global_learning_admin(self):
+        staff = get_user_model().objects.create_user(
+            username='workspace_library_admin', password='test-only-password', is_staff=True,
+        )
+        organization = Organization.objects.create(
+            name='Workspace library test', plan=Plan.objects.get(code='free'),
+        )
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=staff,
+            role=OrganizationMembership.Role.ADMIN,
+        )
         lab = self.make_lab()
-        response = self.client.get(reverse('admin:learn_emaillab_preview', args=[lab.pk]))
-        self.assertEqual(response.status_code, 302)
+        LabAttempt.objects.create(user=self.user, lab=lab)
+        self.client.force_login(staff)
+
+        urls = (
+            reverse('admin:learn_emaillab_changelist'),
+            reverse('admin:learn_emaillab_change', args=[lab.pk]),
+            reverse('admin:learn_emaillab_preview', args=[lab.pk]),
+            reverse('admin:learn_emaillab_import'),
+            reverse('admin:learn_labattempt_changelist'),
+            reverse('admin:learn_organizationemaillabvisibility_changelist'),
+        )
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_seed_command_is_idempotent_and_loads_sixty_balanced_labs(self):
         call_command('load_phishing_labs', verbosity=0)

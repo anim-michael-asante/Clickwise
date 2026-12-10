@@ -1,6 +1,7 @@
 from django import template
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
+from html.parser import HTMLParser
+
+from django.utils.html import format_html, format_html_join
 
 register = template.Library()
 
@@ -47,6 +48,47 @@ ICONS = {
     'x': '<path d="m18 6-12 12"/><path d="m6 6 12 12"/>',
 }
 
+SVG_ELEMENT_FORMATS = {
+    'path': '<path{} />',
+    'rect': '<rect{} />',
+    'circle': '<circle{} />',
+}
+SVG_ALLOWED_ATTRIBUTES = {'d', 'width', 'height', 'x', 'y', 'rx', 'cx', 'cy', 'r'}
+
+
+class _IconPathParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.elements = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in SVG_ELEMENT_FORMATS:
+            self.elements.append((tag, attrs))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+
+def _render_icon_paths(source):
+    parser = _IconPathParser()
+    parser.feed(source)
+    elements = []
+    for tag, raw_attributes in parser.elements:
+        template_string = SVG_ELEMENT_FORMATS.get(tag)
+        if template_string is None:
+            continue
+        attributes = format_html_join(
+            '',
+            ' {}="{}"',
+            (
+                (name, value or '')
+                for name, value in raw_attributes
+                if name in SVG_ALLOWED_ATTRIBUTES
+            ),
+        )
+        elements.append(format_html(template_string, attributes))
+    return format_html_join('', '{}', ((element,) for element in elements))
+
 
 @register.simple_tag
 def lucide(name, css_class=''):
@@ -54,5 +96,5 @@ def lucide(name, css_class=''):
     return format_html(
         '<svg class="{}" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{}</svg>',
         css_class,
-        mark_safe(paths),
+        _render_icon_paths(paths),
     )

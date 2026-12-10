@@ -1,5 +1,5 @@
 from functools import wraps
-import random
+import secrets
 import time
 
 from django.contrib.auth.decorators import login_required
@@ -11,7 +11,6 @@ from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.templatetags.static import static
 from django.utils import timezone
 
 from game.views import _participant_membership, player_context
@@ -243,7 +242,7 @@ def random_lab(request):
     candidates = unseen or list(visible.values_list('slug', flat=True))
     if not candidates:
         return redirect('learn:labs')
-    return redirect('learn:lab-detail', slug=random.choice(candidates))
+    return redirect('learn:lab-detail', slug=secrets.choice(candidates))
 
 
 @_participant_page
@@ -266,7 +265,7 @@ def lab_detail(request, slug):
         'sender_name': lab.sender_name, 'sender_email': lab.sender_email,
         'reply_to': lab.reply_to, 'recipient': lab.recipient,
         'subject': lab.subject, 'sent_at': lab.sent_at,
-        'body_html': f'<link rel="stylesheet" href="{static("css/email-labs-inbox.css")}"><main class="simulated-email">{lab.body_html}</main>',
+        'body_html': lab.body_html,
         'headers': {key: value for key, value in lab.header_summary.items() if key in {'spf','dkim','dmarc','return_path','received_chain'}},
         'links': [{'display_text': link.display_text, 'real_url': link.real_url} for link in lab.links.all()],
         'attachments': [{'name': attachment.name, 'file_type': attachment.file_type, 'size_label': attachment.size_label} for attachment in lab.attachments.all()],

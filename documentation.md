@@ -278,9 +278,9 @@ document routes only when the backend feature is approved and built.
 - Minimize participant data, use aggregate reporting by default, and define
   retention and deletion rules before collecting identifiable events.
 - Provide a participant debrief and learning resources as part of the exercise.
-- The current Django settings are a development scaffold; review secret
-  management, debug mode, allowed hosts, HTTPS, and production security
-  settings before deployment.
+- The Django settings require an explicit secret key, allowed hosts, Redis cache,
+  and SMTP configuration when debug mode is disabled. Production deployment
+  still requires review of secret storage, TLS termination, and proxy headers.
 - Organization membership, unique relationship constraints, and
   organization-scoped model validation provide the initial tenant-isolation
   boundary. Dashboard queries are restricted to an active admin membership,
@@ -295,6 +295,28 @@ document routes only when the backend feature is approved and built.
   development secret is generated per process; set `DJANGO_SECRET_KEY` locally
   if a stable key is needed. Use a strong, independently generated production
   key and rotate any key previously used by a deployed instance.
+
+### Enforced controls and security scans
+
+- Workspace dashboard participant totals and monthly additions are derived
+  from active participant memberships in the selected organization.
+- Django admin management of global learning paths, modules, labs, visibility,
+  and learner lab results is restricted to superusers. Workspace staff use the
+  organization-scoped dashboard for workspace administration.
+- Lab email HTML is sanitized before storage and shown in a sandboxed iframe.
+  Scores are calculated server-side, and a database uniqueness constraint
+  permits only one scored result per user and lab.
+- Login throttling uses Django Axes. Password-reset requests use a generic
+  response and are rate limited by source IP. Mutating browser requests use
+  Django CSRF protection.
+- Run `python manage.py check --deploy` with production environment variables,
+  `bandit -r accounts config game learn`, `pip-audit -r requirements.txt`,
+  and Semgrep with the Django, Python, OWASP Top 10, and secrets rulesets.
+  Run gitleaks against both the working tree and Git history. Security tools
+  are not runtime dependencies and must be installed in the audit/CI
+  environment. Review and triage findings rather than suppressing them blindly.
+- No CI security workflow is currently configured. Add the scans above as
+  required CI checks before production deployment.
 
 ## Design Decisions
 
