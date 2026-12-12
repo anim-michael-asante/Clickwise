@@ -134,6 +134,14 @@ class SignUpAndOnboardingTourTests(TestCase):
         response = self.client.get(reverse('game:player-home'))
         self.assertContains(response, '"step": 2')
 
+        progress.current_step = 3
+        progress.save(update_fields=('current_step', 'updated_at'))
+        response = self.client.get(reverse('learn:paths'))
+        self.assertContains(response, 'id="clickwise-tour"')
+        self.assertContains(response, 'htmx.min.js')
+        self.assertContains(response, 'js/htmx-config.js')
+        self.assertContains(response, 'js/tour.js')
+
     def test_skip_and_replay_are_persisted(self):
         user = User.objects.create_user(username='replay-learner', password='safe-test-password')
         self.client.force_login(user)

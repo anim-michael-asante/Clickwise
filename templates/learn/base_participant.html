@@ -60,6 +60,8 @@
       <nav aria-label="Footer links"><a href="{% url 'learn:coming-soon' 'help' %}">Help</a><a href="{% url 'learn:coming-soon' 'privacy' %}">Privacy</a><a href="{% url 'learn:coming-soon' 'terms' %}">Terms</a></nav>
     </div>
   </footer>
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/htmx-config.js' %}" defer></script>
   {% block page_scripts %}<script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
   {% if tour_bootstrap %}<script src="{% static 'js/tour.js' %}" defer></script>{% endif %}
