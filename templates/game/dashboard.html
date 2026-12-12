@@ -6,8 +6,8 @@
 {% block content %}
 <div class="dashboard-page">
   <div class="dashboard-content" data-dashboard-content>
-    <section class="stat-grid" aria-label="Key account metrics">
-      <article class="stat-card stat-card-participants" data-stat-card data-stat-value="{{ stats.total_users }}" data-zero-label="No users yet">
+    <section class="stat-grid" data-tour="admin-dashboard" aria-label="Key account metrics">
+      <article class="stat-card stat-card-participants" data-tour="admin-participants" data-stat-card data-stat-value="{{ stats.total_users }}" data-zero-label="No users yet">
         <div class="stat-card-heading">
           <div>
             <p class="stat-label">Total Users</p>
@@ -97,7 +97,7 @@
     </section>
 
     <div class="team-league-grid">
-      <section class="panel teams-panel" aria-labelledby="teams-heading">
+      <section class="panel teams-panel" data-tour="admin-teams" aria-labelledby="teams-heading">
         <div class="panel-heading">
           <div>
             <p class="eyebrow">Workspace organization</p>

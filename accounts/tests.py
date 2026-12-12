@@ -1,7 +1,9 @@
 import re
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core import mail
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -11,11 +13,13 @@ from django.utils.http import urlsafe_base64_encode
 from .views import ClickwisePasswordResetView
 
 from .models import UserProfile
+from .models import TourProgress
+from .tour_config import TOUR_VERSION, tour_steps
 
 User = get_user_model()
 
 
-class SignUpTests(TestCase):
+class SignUpAndOnboardingTourTests(TestCase):
     def signup_data(self, **overrides):
         data = {
             'first_name': 'Avery',
@@ -42,6 +46,183 @@ class SignUpTests(TestCase):
         self.assertFalse(user.is_superuser)
         self.assertEqual(UserProfile.objects.get(user=user).middle_name, 'Morgan')
         self.assertEqual(str(self.client.session['_auth_user_id']), str(user.pk))
+
+
+    def setUp(self):
+        cache.clear()
+
+    def test_new_accounts_get_unstarted_tour_and_existing_accounts_do_not(self):
+        user = User.objects.create_user(username='new-learner', password='safe-test-password')
+        progress = TourProgress.objects.get(user=user)
+        self.assertEqual(progress.tour_version, TOUR_VERSION)
+        self.assertEqual(progress.status, TourProgress.Status.NOT_STARTED)
+
+        progress.delete()
+        self.client.force_login(user)
+        response = self.client.get(reverse('game:player-home'))
+        self.assertNotContains(response, 'id="clickwise-tour"')
+
+    def test_tour_state_persists_and_resume_config_is_rendered(self):
+        user = User.objects.create_user(username='tour-learner', password='safe-test-password')
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('game:player-home'))
+        self.assertContains(response, 'id="clickwise-tour"')
+        self.assertContains(response, 'tour-learner')
+        self.assertContains(response, '<noscript>')
+        policy = response.headers.get('Content-Security-Policy', '')
+        self.assertIn("script-src 'self'", policy)
+        self.assertIn("style-src 'self'", policy)
+
+        response = self.client.post(
+            reverse('tour-update'),
+            {
+                'version': TOUR_VERSION,
+                'action': 'start',
+                'step': '1',
+                'from_step': '0',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        progress = TourProgress.objects.get(user=user)
+        self.assertEqual(progress.status, TourProgress.Status.IN_PROGRESS)
+        self.assertEqual(progress.current_step, 1)
+
+        response = self.client.post(
+            reverse('tour-update'),
+            {
+                'version': TOUR_VERSION,
+                'action': 'progress',
+                'step': '0',
+                'from_step': '1',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        progress.refresh_from_db()
+        self.assertEqual(progress.current_step, 0)
+
+        response = self.client.post(
+            reverse('tour-update'),
+            {
+                'version': TOUR_VERSION,
+                'action': 'progress',
+                'step': '1',
+                'from_step': '0',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            reverse('tour-update'),
+            {
+                'version': TOUR_VERSION,
+                'action': 'progress',
+                'step': '2',
+                'from_step': '1',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        progress.refresh_from_db()
+        self.assertEqual(progress.current_step, 2)
+        response = self.client.get(reverse('game:player-home'))
+        self.assertContains(response, '"step": 2')
+
+    def test_skip_and_replay_are_persisted(self):
+        user = User.objects.create_user(username='replay-learner', password='safe-test-password')
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'skip'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        progress = TourProgress.objects.get(user=user)
+        self.assertEqual(progress.status, TourProgress.Status.SKIPPED)
+
+        response = self.client.post(reverse('tour-replay'))
+        self.assertRedirects(response, reverse('home'))
+        progress.refresh_from_db()
+        self.assertEqual(progress.status, TourProgress.Status.IN_PROGRESS)
+        self.assertEqual(progress.current_step, 0)
+        self.assertIsNone(progress.completed_at)
+
+    def test_user_cannot_change_another_users_progress(self):
+        first = User.objects.create_user(username='first-learner', password='safe-test-password')
+        second = User.objects.create_user(username='second-learner', password='safe-test-password')
+        self.client.force_login(first)
+        response = self.client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'skip', 'user_id': str(second.pk)},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(TourProgress.objects.get(user=first).status, TourProgress.Status.SKIPPED)
+        self.assertEqual(TourProgress.objects.get(user=second).status, TourProgress.Status.NOT_STARTED)
+
+    def test_update_endpoint_requires_csrf_and_is_rate_limited(self):
+        user = User.objects.create_user(username='protected-learner', password='safe-test-password')
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(user)
+        response = csrf_client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'skip'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 403)
+
+        self.client.force_login(user)
+        with patch('accounts.views._tour_rate_limited', return_value=True):
+            response = self.client.post(
+                reverse('tour-update'),
+                {'version': TOUR_VERSION, 'action': 'skip'},
+                HTTP_HX_REQUEST='true',
+            )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(TourProgress.objects.get(user=user).status, TourProgress.Status.NOT_STARTED)
+
+    def test_server_rejects_invalid_steps_and_stale_second_tab_updates(self):
+        user = User.objects.create_user(username='step-learner', password='safe-test-password')
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'start', 'step': '1', 'from_step': '0'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'progress', 'step': '7', 'from_step': '1'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(
+            reverse('tour-update'),
+            {'version': TOUR_VERSION, 'action': 'progress', 'step': '2', 'from_step': '0'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 409)
+
+    def test_role_config_skips_team_step_for_joined_participants_and_limits_library(self):
+        participant = User.objects.create_user(username='participant', password='safe-test-password')
+        joined_steps = tour_steps(participant, has_team=True)
+        unjoined_steps = tour_steps(participant, has_team=False)
+        self.assertFalse(any(step.get('target') == 'team-code' for step in joined_steps))
+        self.assertTrue(any(step.get('target') == 'team-code' for step in unjoined_steps))
+
+        staff = User.objects.create_user(username='workspace-admin', password='safe-test-password', is_staff=True)
+        superuser = User.objects.create_superuser(username='site-admin', password='safe-test-password')
+        self.assertFalse(any(step.get('target') == 'admin-library' for step in tour_steps(staff)))
+        self.assertTrue(any(step.get('target') == 'admin-library' for step in tour_steps(superuser)))
+
+    def test_js_uses_text_content_and_skips_missing_targets(self):
+        script = (settings.BASE_DIR / 'static' / 'js' / 'tour.js').read_text(encoding='utf-8')
+        self.assertIn('if (step.target && !target)', script)
+        self.assertIn('welcomeCopy.textContent =', script)
+        self.assertIn('if (index > 0) actions.append(makeButton("Back", "tour-back"))', script)
+        self.assertIn('event.key === "ArrowLeft" && index > 0', script)
 
     def test_optional_middle_name_is_saved_as_blank(self):
         data = self.signup_data(middle_name='')

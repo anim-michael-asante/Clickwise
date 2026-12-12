@@ -1,12 +1,12 @@
 <section class="player-card home-card" data-screen-view="home" aria-labelledby="home-title">
-  <p class="player-eyebrow">YOUR PRACTICE SPACE</p><h1 id="home-title">Ready when you are, {{ request.user.first_name|default:request.user.username }}</h1>
+  <p class="player-eyebrow">YOUR PRACTICE SPACE</p><h1 id="home-title" data-tour="home">Ready when you are, {{ request.user.first_name|default:request.user.username }}</h1>
   <div class="player-stats" aria-label="Your practice stats">
     <article class="player-stat points-stat"><span>Points</span><strong>{{ points }}</strong></article>
     <article class="player-stat streak-stat"><span>Streak</span><strong>{{ streak }} days</strong></article>
     <article class="player-stat rank-stat"><span>Weekly rank</span><strong>{% if rank %}{{ rank }}{% else %}—{% endif %}</strong></article>
   </div>
   {% if membership %}<p>{{ membership.organization.name }}</p>{% endif %}
-  {% if not team %}<form class="team-join-form" method="post" action="{% url 'game:player-team-join' %}" hx-post="{% url 'game:player-team-join' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}<label for="team-code">Have a team code?</label><input id="team-code" name="join_code" maxlength="16" autocomplete="off" required><button class="button-primary" type="submit">Join team</button></form>{% endif %}
+  {% if not team %}<form class="team-join-form" data-tour="team-code" method="post" action="{% url 'game:player-team-join' %}" hx-post="{% url 'game:player-team-join' %}" hx-target="#player-screen" hx-swap="innerHTML">{% csrf_token %}<label for="team-code">Have a team code?</label><input id="team-code" name="join_code" maxlength="16" autocomplete="off" required><button class="button-primary" type="submit">Join team</button></form>{% endif %}
   <div class="home-action">
     {% if membership %}
       <p>Take a moment, check the details, and trust your instincts.</p>
@@ -16,3 +16,4 @@
     {% endif %}
   </div>
 </section>
+{% if tour_bootstrap %}<noscript><aside class="tour-static-card" aria-labelledby="tour-static-title"><h2 id="tour-static-title">Welcome to Clickwise</h2><p>Build confidence by learning, practising with fictional messages, and checking your progress.</p><ul><li>Learn with short paths and Email Safety Labs.</li><li>Join a team to unlock practice rounds and your league.</li><li>Correct answers earn points; practise regularly to build a streak.</li></ul><a href="{% url 'learn:random-lab' %}?difficulty=easy">Start an Easy lab</a></aside></noscript>{% endif %}

@@ -25,6 +25,8 @@ from accounts.views import (
     ClickwisePasswordResetView,
     SignUpView,
     home,
+    tour_replay,
+    tour_update,
 )
 from config.views import branded_not_found
 
@@ -33,6 +35,8 @@ urlpatterns = [
     path('sign-up/', SignUpView.as_view(), name='signup'),
     path('login/', ClickwiseLoginView.as_view(), name='login'),
     path('logout/', ClickwiseLogoutView.as_view(next_page='login'), name='logout'),
+    path('tour/update/', tour_update, name='tour-update'),
+    path('tour/replay/', tour_replay, name='tour-replay'),
     path('forgot-password/', ClickwisePasswordResetView.as_view(), name='password_reset'),
     path(
         'forgot-password/sent/',

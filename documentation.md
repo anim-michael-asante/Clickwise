@@ -42,7 +42,8 @@ configured SMTP backend outside DEBUG.
   screens; interactive security-insight carousel, client-side validation,
   password visibility, expiring password-reset workflow, responsive dashboard UI,
   organization-scoped training data schema with database constraints and an
-  initial Free plan record, and database-backed staff dashboard summaries.
+  initial Free plan record, database-backed staff dashboard summaries, and a
+  resumable, role-aware first-run onboarding tour.
 - **Not yet implemented:** Campaign lifecycle, scenario authoring, aggregate
   reporting/export, and path/module completion tracking.
 
@@ -447,6 +448,42 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
   readable text colors to practice screens, styles the team-code form, and
   honors `hidden` for the Learn no-results panel so it appears only when the
   combined filters return no paths.
+
+## Onboarding tour
+
+- New user records receive a `TourProgress` record with a version, status,
+  current step, and completion timestamp. Existing accounts are not backfilled
+  and do not auto-start. Participants and staff accounts receive role-keyed
+  steps; the team-code step is omitted after a team join, and the global
+  learning-library step is limited to site superusers. There is no separate
+  team-manager role in the current application.
+- Edit participant and staff step titles, copy, page keys, targets, and optional
+  finish actions in `accounts/tour_config.py`. Add a matching `data-tour` value
+  to the relevant template element. Keep copy plain text because the controller
+  writes it with `textContent`. Conditional steps use the existing `when`
+  filters in `tour_steps()`.
+- Increment `TOUR_VERSION` in that same module when a changed tour should be
+  offered again to existing users. Step state is validated and saved through
+  the authenticated, CSRF-protected `POST /tour/update/` HTMX endpoint, scoped
+  to the current user and limited to 60 updates per minute. `POST /tour/replay/`
+  resets only the signed-in user's tour. Progress resumes after reload and
+  navigation; stale updates from another tab are rejected so the user can
+  refresh and resume the saved step.
+- The controller is `static/js/tour.js`; layout and responsive behavior are in
+  `static/css/tour.css`. It uses the bundled HTMX file, local assets, and
+  same-origin requests. It handles missing targets, the collapsed participant
+  navigation, scroll/resize changes, reduced motion, keyboard focus, and a
+  static Home fallback when JavaScript is unavailable.
+- Mascot originals are kept in `Mascot/`. To replace the art, leave those
+  originals untouched and regenerate the transparent WebP derivatives in
+  `static/images/mascot/tour/` at 240px, 357px, and 714px wide. Update the
+  `srcset` in `templates/accounts/tour.html` if the aspect ratio changes. The
+  current source is one transparent pointing pose, so the tour reuses it with
+  subtle reduced-motion-aware movement. No palette or design-token changes are
+  needed.
+- The persistent “Need a hand? Replay tour” form is in the participant account
+  menu and staff sidebar. Profile/settings remain shared Coming Soon pages and
+  do not yet have a separate replay control.
 
 ## Design Principles
 

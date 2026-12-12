@@ -1,0 +1,35 @@
+{% load static %}
+{% if tour_payload %}
+<div class="clickwise-tour" id="clickwise-tour" hidden>
+  <div class="tour-shade" data-tour-shade aria-hidden="true">
+    <span class="tour-pane-top"></span><span class="tour-pane-left"></span><span class="tour-pane-right"></span><span class="tour-pane-bottom"></span>
+  </div>
+  <div class="tour-spotlight" data-tour-spotlight aria-hidden="true" hidden></div>
+  <section class="tour-welcome" data-tour-welcome role="dialog" aria-modal="true" aria-labelledby="tour-welcome-title" aria-describedby="tour-welcome-copy" tabindex="-1" hidden>
+    <img class="tour-mascot" src="{% static 'images/mascot/tour/mascot-mobile.webp' %}" srcset="{% static 'images/mascot/tour/mascot-mobile.webp' %} 240w, {% static 'images/mascot/tour/mascot-1x.webp' %} 357w, {% static 'images/mascot/tour/mascot-2x.webp' %} 714w" sizes="(max-width: 600px) 112px, 168px" width="168" height="194" alt="Clickwise mascot, pointing toward a safer choice" fetchpriority="high">
+    <div class="tour-welcome-content">
+      <p class="tour-eyebrow">A quick tour</p>
+      <h2 id="tour-welcome-title">Welcome to Clickwise</h2>
+      <p id="tour-welcome-copy" data-tour-welcome-copy></p>
+      <div class="tour-actions tour-welcome-actions">
+        <button type="button" class="tour-button tour-button-primary" data-tour-start>Show me around</button>
+        <button type="button" class="tour-button tour-button-secondary" data-tour-skip>Skip for now</button>
+      </div>
+      <p class="tour-feedback" data-tour-welcome-feedback role="status" aria-live="polite" hidden></p>
+      <button type="button" class="tour-dismiss" data-tour-dismiss>Don’t show again</button>
+    </div>
+  </section>
+  <section class="tour-bubble" data-tour-bubble role="dialog" aria-labelledby="tour-step-title" aria-describedby="tour-step-copy" tabindex="-1" hidden>
+    <img class="tour-mascot tour-mascot-small" src="{% static 'images/mascot/tour/mascot-mobile.webp' %}" width="112" height="129" alt="Clickwise mascot pointing to this part of the page" loading="lazy" decoding="async">
+    <div class="tour-bubble-content">
+      <p class="tour-eyebrow" data-tour-counter aria-live="polite"></p>
+      <h2 id="tour-step-title" data-tour-title></h2>
+      <p id="tour-step-copy" data-tour-copy></p>
+      <p class="tour-feedback" data-tour-feedback role="status" aria-live="polite" hidden></p>
+      <div class="tour-actions" data-tour-actions></div>
+    </div>
+  </section>
+  <div id="tour-state" class="tour-state" aria-live="polite" aria-atomic="true"></div>
+  {{ tour_payload|json_script:"clickwise-tour-config" }}
+</div>
+{% endif %}

@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  {% if tour_bootstrap %}{% include 'accounts/tour_styles.html' %}{% endif %}
   {% block page_styles %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/participant.css' %}?v=participant-mobile-9">
 </head>
@@ -22,11 +23,11 @@
     </button>
     <nav class="participant-navigation{% if nav_open %} is-open{% endif %}" id="participant-navigation" aria-label="Participant navigation" data-nav-drawer>
       <a href="{% url 'game:player-home' %}"{% if active_nav == 'home' %} aria-current="page"{% endif %}>Home</a>
-      <a href="{% url 'learn:paths' %}"{% if active_nav == 'learn' %} aria-current="page"{% endif %}>Learn</a>
-      <a href="{% url 'game:player-play-page' %}"{% if active_nav == 'play' %} aria-current="page"{% endif %}>Play</a>
-      <a href="{% url 'game:player-league-page' %}"{% if active_nav == 'league' %} aria-current="page"{% endif %}>League</a>
+      <a href="{% url 'learn:paths' %}" data-tour="nav-learn"{% if active_nav == 'learn' %} aria-current="page"{% endif %}>Learn</a>
+      <a href="{% url 'game:player-play-page' %}" data-tour="play"{% if active_nav == 'play' %} aria-current="page"{% endif %}>Play</a>
+      <a href="{% url 'game:player-league-page' %}" data-tour="league"{% if active_nav == 'league' %} aria-current="page"{% endif %}>League</a>
     </nav>
-    <div class="participant-tools">
+    <div class="participant-tools" data-tour="points">
       <button class="header-icon-button search-trigger" type="button" aria-label="Search learning paths" data-search-trigger>{% lucide 'search' %}</button>
       <div class="notification-wrap">
         <button class="header-icon-button notification-trigger" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="participant-notifications" data-notification-trigger>{% lucide 'bell' %}<span class="notification-dot" aria-hidden="true"></span></button>
@@ -38,6 +39,7 @@
         <summary aria-label="Open account menu"><span class="avatar-initials">{% if request.user.first_name %}{{ request.user.first_name|first|upper }}{% else %}{{ request.user.username|first|upper }}{% endif %}{% if request.user.last_name %}{{ request.user.last_name|first|upper }}{% endif %}</span></summary>
         <div class="avatar-popover">
           <span class="avatar-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+          <form method="post" action="{% url 'tour-replay' %}" data-tour-replay-form>{% csrf_token %}<button type="submit">Need a hand? Replay tour</button></form>
           <a href="{% url 'learn:coming-soon' 'profile' %}">Profile</a>
           <a href="{% url 'learn:coming-soon' 'settings' %}">Settings</a>
           <form method="post" action="{% url 'logout' %}" data-session-logout>{% csrf_token %}<button type="submit">Log out</button></form>
@@ -47,6 +49,7 @@
    </div>
   </header>
 
+  {% if tour_bootstrap %}{% include 'accounts/tour.html' %}{% endif %}
   {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<p class="toast-message" role="status">{{ message }}</p>{% endfor %}</div>{% endif %}
   <main id="main-content" class="participant-main">
     {% block participant_content %}{% endblock %}
@@ -59,5 +62,6 @@
   </footer>
   {% block page_scripts %}<script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
+  {% if tour_bootstrap %}<script src="{% static 'js/tour.js' %}" defer></script>{% endif %}
 </body>
 </html>
