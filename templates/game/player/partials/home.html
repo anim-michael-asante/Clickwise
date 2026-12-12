@@ -1,5 +1,5 @@
 <section class="player-card home-card" data-screen-view="home" aria-labelledby="home-title">
-  <p class="player-eyebrow">YOUR PRACTICE SPACE</p><h1 id="home-title" data-tour="home">Ready when you are, {{ request.user.first_name|default:request.user.username }}</h1>
+  <p class="player-eyebrow" data-tour="home">YOUR PRACTICE SPACE</p><h1 id="home-title" class="visually-hidden">Your practice space</h1>
   <div class="player-stats" aria-label="Your practice stats">
     <article class="player-stat points-stat"><span>Points</span><strong>{{ points }}</strong></article>
     <article class="player-stat streak-stat"><span>Streak</span><strong>{{ streak }} days</strong></article>

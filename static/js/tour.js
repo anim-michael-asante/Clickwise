@@ -182,7 +182,8 @@
     button.type = "button";
     button.className = `tour-button tour-button-${variant}`;
     button.textContent = label;
-    button.dataset[action] = "";
+    button.dataset.action = action;
+    button.setAttribute(`data-${action}`, "");
     button.addEventListener("click", () => actionFor(button.dataset.action));
     return button;
   }

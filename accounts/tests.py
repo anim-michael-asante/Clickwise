@@ -69,6 +69,10 @@ class SignUpAndOnboardingTourTests(TestCase):
         response = self.client.get(reverse('game:player-home'))
         self.assertContains(response, 'id="clickwise-tour"')
         self.assertContains(response, 'tour-learner')
+        self.assertNotContains(response, 'Welcome, tour-learner')
+        self.assertContains(response, 'data-tour="home"')
+        self.assertContains(response, 'Your practice space</h1>')
+        self.assertNotContains(response, 'Ready when you are')
         self.assertContains(response, '<noscript>')
         policy = response.headers.get('Content-Security-Policy', '')
         self.assertIn("script-src 'self'", policy)
@@ -223,6 +227,8 @@ class SignUpAndOnboardingTourTests(TestCase):
         self.assertIn('welcomeCopy.textContent =', script)
         self.assertIn('if (index > 0) actions.append(makeButton("Back", "tour-back"))', script)
         self.assertIn('event.key === "ArrowLeft" && index > 0', script)
+        self.assertIn('button.dataset.action = action;', script)
+        self.assertIn('button.setAttribute(`data-${action}`, "");', script)
 
     def test_optional_middle_name_is_saved_as_blank(self):
         data = self.signup_data(middle_name='')
