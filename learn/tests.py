@@ -211,6 +211,12 @@ class EmailLabTests(TestCase):
         self.assertIn('sandbox="allow-same-origin"', body)
         self.assertNotIn('<a href=', lab.body_html)
         self.assertNotIn('<script', lab.body_html)
+        self.assertCountEqual(
+            [value for value, _label in response.context['verdict_choices']],
+            ['phishing', 'legitimate'],
+        )
+        self.assertContains(response, 'name="verdict" value="phishing"')
+        self.assertContains(response, 'name="verdict" value="legitimate"')
 
     def test_lab_list_and_path_module_show_published_admin_content(self):
         path = LearningPath.objects.create(

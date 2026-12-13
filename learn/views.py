@@ -273,10 +273,14 @@ def lab_detail(request, slug):
         'attachments': [{'name': attachment.name, 'file_type': attachment.file_type, 'size_label': attachment.size_label} for attachment in lab.attachments.all()],
     }
     context = _learning_context(request, 'modules')
+    verdict_choices = [('phishing', 'Phishing'), ('legitimate', 'Clean')]
+    # Randomize display order per visit; submitted values and answer scoring remain fixed.
+    secrets.SystemRandom().shuffle(verdict_choices)
     context.update({
         'lab': public_lab, 'attempt': attempt, 'lab_obj': lab,
         'hint_count': attempt.hints_used, 'page_title': lab.title,
         'flag_choices': EmailLabRedFlag.Element.choices,
+        'verdict_choices': verdict_choices,
     })
     return render(request, 'learn/lab_detail.html', context)
 
