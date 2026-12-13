@@ -68,10 +68,11 @@ class Command(BaseCommand):
             lab, created = EmailLab.objects.update_or_create(slug=row['slug'], defaults=data)
             EmailLabPathStep.objects.update_or_create(path=path, lab=lab, defaults={'order': order})
             for idx, flag in enumerate(row.get('red_flags', []), start=1):
-                element, label, explanation = flag
+                element, label, explanation = flag[:3]
+                highlight_texts = flag[3] if len(flag) > 3 else []
                 EmailLabRedFlag.objects.update_or_create(
                     lab=lab, code=f'{element}-{idx}',
-                    defaults={'element': element, 'label': label, 'explanation': explanation},
+                    defaults={'element': element, 'label': label, 'explanation': explanation, 'highlight_texts': highlight_texts},
                 )
             for idx, link in enumerate(row.get('links', []), start=1):
                 display_text, real_url, malicious = link

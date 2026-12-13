@@ -206,6 +206,7 @@ class EmailLabRedFlag(models.Model):
     label = models.CharField(max_length=140)
     element = models.CharField(max_length=16, choices=Element.choices)
     explanation = models.CharField(max_length=500)
+    highlight_texts = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ('element', 'pk')

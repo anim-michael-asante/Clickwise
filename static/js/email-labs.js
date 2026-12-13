@@ -58,7 +58,58 @@
     });
   };
 
-  const init = () => { wireEmailLinks(); wireHints(); };
+  const animateResult = () => {
+    // Feedback and Doherty Threshold: start reward and nav updates as soon as HTMX swaps the result.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-points-count]').forEach((node) => {
+      if (node.dataset.animated) return;
+      node.dataset.animated = 'true';
+      const end = Number(node.textContent.trim()) || 0;
+      if (reduced) return;
+      const startAt = performance.now();
+      const tick = (now) => {
+        const ratio = Math.min(1, (now - startAt) / 350);
+        node.textContent = String(Math.round(end * ratio));
+        if (ratio < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    document.querySelectorAll('[data-count-from]').forEach((node) => {
+      if (node.dataset.countFrom === '' || reduced) return;
+      const from = Number(node.dataset.countFrom);
+      const to = Number(node.textContent.trim());
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return;
+      const chip = node.closest('.points-chip, .streak-chip');
+      if (chip?.classList.contains('points-chip')) chip.setAttribute('aria-label', `${to} points`);
+      if (chip?.classList.contains('streak-chip')) chip.setAttribute('aria-label', `${to} day streak`);
+      chip?.classList.add('is-pulsing');
+      if (from === to) return;
+      const startAt = performance.now();
+      const tick = (now) => {
+        const ratio = Math.min(1, (now - startAt) / 350);
+        node.textContent = String(Math.round(from + (to - from) * ratio));
+        if (ratio < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      node.removeAttribute('data-count-from');
+    });
+  };
+
+  const wireCueDisclosure = () => {
+    document.querySelectorAll('[data-show-cues]').forEach((button) => {
+      if (button.dataset.wired) return;
+      button.dataset.wired = 'true';
+      button.addEventListener('click', () => {
+        const expanded = button.getAttribute('aria-expanded') === 'true';
+        document.querySelectorAll('.cue-card-extra').forEach((card) => { card.hidden = expanded; });
+        button.setAttribute('aria-expanded', String(!expanded));
+        button.textContent = expanded ? `Show ${document.querySelectorAll('.cue-card-extra').length} more cues` : 'Show fewer cues';
+      });
+    });
+  };
+
+  const init = () => { wireEmailLinks(); wireHints(); wireCueDisclosure(); animateResult(); };
   document.addEventListener('DOMContentLoaded', init);
   document.addEventListener('htmx:afterSwap', init);
+  document.addEventListener('htmx:oobAfterSwap', init);
 })();

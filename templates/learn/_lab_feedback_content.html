@@ -1,0 +1,44 @@
+{% load lucide %}
+{# Accessibility: semantic headings, icon plus text, and a polite live region expose results without color alone. #}
+<section id="lab-stage" class="lab-feedback" aria-live="polite" aria-atomic="false">
+  {# Jakob's Law: use the familiar quiz pattern of a clear result, supporting context, then next action. #}
+  <header class="result-heading">
+    <span class="feedback-icon{% if not correct %} is-supportive{% endif %}" aria-hidden="true">{% if correct %}{% lucide 'check' %}{% else %}{% lucide 'refresh-cw' %}{% endif %}</span>
+    <div><p class="section-kicker">{% if correct %}NICE WORK{% else %}GOOD PRACTICE{% endif %}</p>
+      {# Error-tolerant feedback: incorrect answers invite another attempt without alarm styling. #}
+      <h1>{% if correct %}Correct{% else %}Not quite{% endif %}</h1>
+      <p class="scenario-title">{{ lab.title }}</p>
+    </div>
+  </header>
+  <p class="verdict-comparison">{% if correct %}This message is {{ correct_verdict_display }}.{% else %}You chose {{ selected_verdict_display }}. The message is {{ correct_verdict_display }}.{% endif %}</p>
+  {# Peak-End Rule and Goal-Gradient: show progress and streak momentum near the start of the result. #}
+  {% if progress %}<div class="lab-progress" aria-label="Lab {{ progress.current }} of {{ progress.total }}">Lab {{ progress.current }} of {{ progress.total }}<span>{% if participant_streak %}{{ participant_streak }}-day streak, keep it going{% else %}Keep your streak going{% endif %}</span></div>{% endif %}
+
+  <section class="feedback-section"><h2>Why</h2><p class="feedback-explanation">{{ lab.explanation }}</p></section>
+
+  {# Recognition over recall (Nielsen): annotate the original message and link every cue to its explanation. #}
+  <section class="feedback-section"><h2>Original message</h2>
+    <div class="message-preview">
+      <p><strong>From</strong> {{ lab.sender_name }} &lt;{{ message_preview.sender_local }}@{% if message_preview.sender_flag %}<a class="cue-highlight" href="#flag-{{ message_preview.sender_flag.code }}">{{ message_preview.sender_domain }}</a>{% else %}{{ message_preview.sender_domain }}{% endif %}&gt;</p>
+      <p><strong>Subject</strong> {{ lab.subject }}</p>
+      <p class="preview-body">{% for part in message_preview.body_parts %}{% if part.flag_code %}<a class="cue-highlight" href="#flag-{{ part.flag_code }}">{{ part.text }}</a>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
+      {% for link in lab.links.all %}<p><strong>Link</strong> {% if message_preview.link_flag %}<a class="cue-highlight" href="#flag-{{ message_preview.link_flag.code }}">{{ link.display_text }}</a>{% else %}{{ link.display_text }}{% endif %}</p>{% endfor %}
+    </div>
+  </section>
+
+  {# Law of Proximity/Common Region groups cue and explanation; Miller's Law initially exposes at most 3. #}
+  <section class="feedback-section"><h2>Key cues</h2>
+    {% if red_flags %}<p class="cue-summary">You spotted {{ found_flag_count }} of {{ red_flags|length }} cues.</p>{% endif %}
+    <div class="cue-list" data-cue-list>{% for flag in red_flags %}<article class="cue-card{% if forloop.counter > 3 %} cue-card-extra{% endif %}" id="flag-{{ flag.code }}"{% if forloop.counter > 3 %} hidden{% endif %}>
+      <p class="cue-label{% if flag.code not in score.found_codes %} is-review{% endif %}">{% if flag.code in score.found_codes %}{% lucide 'check' %} Spotted{% else %}{% lucide 'eye' %} Review this cue{% endif %}</p><h3>{{ flag.label }}</h3><p>{{ flag.explanation }}</p>
+    </article>{% empty %}<p>No specific cues are configured for this message.</p>{% endfor %}</div>
+    {% if red_flags|length > 3 %}<button type="button" class="show-cues" aria-expanded="false" data-show-cues>Show {{ red_flags|length|add:"-3" }} more cues</button>{% endif %}
+  </section>
+
+  {# Visual hierarchy/Von Restorff: the verdict and actionable takeaway are the only emphasized elements. #}
+  <aside class="safe-callout"><h2>Safer next step</h2><p>{{ lab.safe_action }}</p></aside>
+  <div class="feedback-score"><span>{% if attempt.is_scored %}Points earned{% else %}Practice score{% endif %}</span><strong>+<span data-points-count data-count-from="0" aria-live="off">{{ attempt.score }}</span></strong></div>
+  {% if participant_streak %}<p class="streak-message">{{ participant_streak }}-day streak, keep it going</p>{% endif %}
+  {# Hick's Law: one primary and one secondary action. Fitts's Law: prominent full-width touch target. #}
+  <div class="result-actions"><a class="lab-primary" href="{% url 'learn:random-lab' %}">Try another lab</a><a class="lab-secondary" href="{% url 'learn:labs' %}">Back to Email Safety Labs</a></div>
+</section>

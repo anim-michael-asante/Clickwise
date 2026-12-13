@@ -1,4 +1,5 @@
 from functools import wraps
+import re
 import secrets
 import time
 
@@ -12,6 +13,7 @@ from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from game.views import _participant_membership, player_context
 
@@ -333,11 +335,19 @@ def lab_submit(request, slug):
                 )
     except IntegrityError:
         return HttpResponse('This lab attempt has already been submitted. Refresh to try it again.', status=409)
+    learning = _learning_context(request, 'modules')
+    points_before = max(0, learning['participant_points'] - (attempt.score if attempt.is_scored else 0))
+    red_flags = list(lab.red_flags.all())
     context = {
         'lab': lab, 'attempt': attempt, 'score': score,
-        'red_flags': lab.red_flags.all(), 'correct': verdict == lab.correct_verdict,
+        'red_flags': red_flags, 'message_preview': _message_preview(lab, red_flags),
+        'found_flag_count': sum(flag.code in score.found_codes for flag in red_flags),
+        'correct': verdict == lab.correct_verdict,
         'selected_verdict_display': _verdict_label(verdict),
         'correct_verdict_display': _verdict_label(lab.correct_verdict),
+        'points_before': points_before,
+        'progress': _lab_progress(lab),
+        **learning,
     }
     if request.headers.get('HX-Request') == 'true':
         return render(request, 'learn/_lab_feedback.html', context)
@@ -356,13 +366,55 @@ def lab_result(request, attempt_id):
         found_codes=frozenset(attempt.flags_found), missed_codes=frozenset(),
         false_elements=frozenset(attempt.false_flags),
     )
+    red_flags = list(attempt.lab.red_flags.all())
     return render(request, 'learn/lab_result.html', {
         'lab': attempt.lab, 'attempt': attempt, 'score': score,
-        'red_flags': attempt.lab.red_flags.all(), 'correct': score.verdict_correct,
+        'red_flags': red_flags, 'message_preview': _message_preview(attempt.lab, red_flags),
+        'found_flag_count': sum(flag.code in score.found_codes for flag in red_flags),
+        'correct': score.verdict_correct,
         'selected_verdict_display': _verdict_label(attempt.verdict),
         'correct_verdict_display': _verdict_label(attempt.lab.correct_verdict),
-        'page_title': 'Lab feedback', **_learning_context(request, 'modules'),
+        'page_title': 'Lab feedback', 'progress': _lab_progress(attempt.lab), **_learning_context(request, 'modules'),
     })
+
+
+def _lab_progress(lab):
+    step = lab.path_steps.filter(path__is_published=True).select_related('path').first()
+    if not step:
+        return None
+    total = step.path.email_lab_steps.filter(lab__is_active=True).count()
+    return {'current': step.order, 'total': total} if total else None
+
+
+def _message_preview(lab, flags):
+    email_parts = lab.sender_email.rsplit('@', 1)
+    sender_flags = [flag for flag in flags if flag.element == 'sender']
+    body_flags = [flag for flag in flags if flag.element == 'body']
+    body = re.sub(r'\s+', ' ', strip_tags(lab.body_html.replace('</p>', ' '))).strip()
+    annotations = [(text, flag.code) for flag in body_flags for text in flag.highlight_texts if text]
+    if not annotations and body_flags and body:
+        annotations = [(body, body_flags[0].code)]
+    parts, cursor = [], 0
+    while cursor < len(body):
+        matches = [(body.find(text, cursor), text, code) for text, code in annotations]
+        matches = [match for match in matches if match[0] >= 0]
+        if not matches:
+            parts.append({'text': body[cursor:]})
+            break
+        pos, text, code = min(matches, key=lambda item: item[0])
+        if pos > cursor:
+            parts.append({'text': body[cursor:pos]})
+        parts.append({'text': text, 'flag_code': code})
+        cursor = pos + len(text)
+    if not body:
+        parts = [{'text': ''}]
+    return {
+        'sender_local': email_parts[0] if len(email_parts) == 2 else lab.sender_email,
+        'sender_domain': email_parts[1] if len(email_parts) == 2 else '',
+        'sender_flag': sender_flags[0] if sender_flags else None,
+        'body_parts': parts,
+        'link_flag': next((flag for flag in flags if flag.element == 'link'), None),
+    }
 
 
 @_participant_page

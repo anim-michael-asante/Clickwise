@@ -55,7 +55,7 @@ class LabRedFlagInline(StaffLibraryInlineAccess, admin.TabularInline):
     extra = 0
 
     def get_readonly_fields(self, request, obj=None):
-        return ('code', 'label', 'element', 'explanation') if obj and obj.is_builtin else ()
+        return ('code', 'label', 'element', 'explanation', 'highlight_texts') if obj and obj.is_builtin else ()
 
 
 class LabLinkInline(StaffLibraryInlineAccess, admin.TabularInline):
@@ -273,7 +273,7 @@ class EmailLabAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
             for attachment in source.attachments.all():
                 EmailLabAttachment.objects.create(lab=clone, name=attachment.name, file_type=attachment.file_type, size_label=attachment.size_label, flagged=attachment.flagged)
             for flag in source.red_flags.all():
-                EmailLabRedFlag.objects.create(lab=clone, code=flag.code, label=flag.label, element=flag.element, explanation=flag.explanation)
+                EmailLabRedFlag.objects.create(lab=clone, code=flag.code, label=flag.label, element=flag.element, explanation=flag.explanation, highlight_texts=flag.highlight_texts)
 
     @admin.action(description='Export selected labs as JSON')
     def export_selected_json(self, request, queryset):
@@ -287,7 +287,7 @@ class EmailLabAdmin(StaffLibraryContentAccess, admin.ModelAdmin):
             record.update({
                 'links': list(lab.links.values('display_text', 'real_url', 'is_malicious', 'order')),
                 'attachments': list(lab.attachments.values('name', 'file_type', 'size_label', 'flagged')),
-                'red_flags': list(lab.red_flags.values('code', 'label', 'element', 'explanation')),
+                'red_flags': list(lab.red_flags.values('code', 'label', 'element', 'explanation', 'highlight_texts')),
             })
             records.append(record)
         response = HttpResponse(json.dumps(records, cls=DjangoJSONEncoder, indent=2), content_type='application/json')

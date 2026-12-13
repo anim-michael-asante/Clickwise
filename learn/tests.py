@@ -150,9 +150,52 @@ class EmailLabTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, lab.title)
-        self.assertContains(response, 'CORRECT CHOICE')
+        self.assertContains(response, '<h1>Correct</h1>', html=True)
         self.assertContains(response, 'The sender uses an unexpected domain.')
-        self.assertContains(response, '+8')
+        self.assertContains(response, '>8</span>', html=False)
+
+    def test_result_shows_supportive_flag_statuses_and_annotated_message(self):
+        lab = self.make_lab('annotated-result', body_html='<p>Confirm your password now.</p>')
+        sender_flag = EmailLabRedFlag.objects.create(
+            lab=lab, code='sender-domain', label='Unexpected sender domain', element='sender',
+            explanation='The sender domain does not match the known service.',
+        )
+        EmailLabRedFlag.objects.create(
+            lab=lab, code='body-threat', label='Urgent password request', element='body',
+            explanation='Unexpected password requests are unsafe.',
+            highlight_texts=['Confirm your password now.'],
+        )
+        attempt = LabAttempt.objects.create(
+            user=self.user, lab=lab, verdict='phishing', flags_found=[sender_flag.code],
+            score=10, status=LabAttempt.Status.COMPLETED, is_scored=True, completed_at=timezone.now(),
+        )
+        response = self.client.get(reverse('learn:lab-result', args=[attempt.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Spotted')
+        self.assertContains(response, 'Review this cue')
+        self.assertContains(response, 'href="#flag-sender-domain"')
+        self.assertContains(response, 'href="#flag-body-threat"')
+        self.assertContains(response, 'You spotted 1 of 2 cues.')
+        self.assertContains(response, '>Confirm your password now.</a>', html=False)
+        self.assertNotContains(response, 'Missed')
+
+    def test_htmx_feedback_updates_nav_counters_and_supports_incorrect_answer(self):
+        lab = self.make_lab('htmx-feedback')
+        EmailLabRedFlag.objects.create(
+            lab=lab, code='sender-domain-1', label='Unexpected sender', element='sender',
+            explanation='The sender is unfamiliar.',
+        )
+        attempt = LabAttempt.objects.create(user=self.user, lab=lab)
+        response = self.client.post(
+            reverse('learn:lab-submit', args=[lab.slug]),
+            {'verdict': 'legitimate'}, HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Not quite')
+        self.assertContains(response, 'You chose Clean. The message is Phishing.')
+        self.assertContains(response, 'id="participant-points" hx-swap-oob="outerHTML"')
+        self.assertContains(response, 'id="participant-streak" hx-swap-oob="outerHTML"')
+        self.assertContains(response, 'aria-live="polite"')
 
     def test_lab_player_does_not_receive_answer_key_and_email_html_is_sanitized(self):
         lab = self.make_lab(body_html='<p onclick="run()">Hello <script>run()</script><a href="https://portal.test">Review</a></p>')
@@ -254,6 +297,9 @@ class EmailLabTests(TestCase):
         self.assertEqual(titles['hard-genuine-vendor-invoice'], 'Invoice with an attachment')
         self.assertNotIn('Ã', ''.join(titles.values()))
         self.assertNotIn('â', ''.join(titles.values()))
+        bank = next(lab for lab in labs if lab['slug'] == 'easy-bank-suspension')
+        self.assertEqual(bank['red_flags'][1][3], ['Dear Customer,', 'Confirm your password immediately to prevent suspension.'])
+        self.assertNotIn('â', json.dumps(labs, ensure_ascii=False))
 
     def test_lab_catalog_is_paginated_and_keeps_difficulty_filter(self):
         for index in range(13):
