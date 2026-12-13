@@ -358,7 +358,7 @@ def lab_result(request, attempt_id):
     )
     return render(request, 'learn/lab_result.html', {
         'lab': attempt.lab, 'attempt': attempt, 'score': score,
-        'red_flags': attempt.lab.red_flags.all(), 'correct': score.correct_verdict,
+        'red_flags': attempt.lab.red_flags.all(), 'correct': score.verdict_correct,
         'selected_verdict_display': _verdict_label(attempt.verdict),
         'correct_verdict_display': _verdict_label(attempt.lab.correct_verdict),
         'page_title': 'Lab feedback', **_learning_context(request, 'modules'),

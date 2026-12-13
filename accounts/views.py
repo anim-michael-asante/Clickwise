@@ -250,6 +250,8 @@ def tour_update(request):
         if action == 'start':
             if progress.status not in {TourProgress.Status.NOT_STARTED, TourProgress.Status.IN_PROGRESS}:
                 return render(request, 'accounts/partials/tour_state.html', {'tour_error': 'Replay the tour to start again.'}, status=409)
+            if requested_step != (1 if len(steps) > 1 else 0) or progress.current_step not in {0, 1}:
+                return render(request, 'accounts/partials/tour_state.html', {'tour_error': 'That tour step is unavailable.'}, status=400)
             progress.status = TourProgress.Status.IN_PROGRESS
             progress.current_step = 1 if len(steps) > 1 else 0
         elif action == 'replay':
@@ -265,7 +267,11 @@ def tour_update(request):
                 return render(request, 'accounts/partials/tour_state.html', {'tour_error': 'That tour step is unavailable.'}, status=400)
             progress.current_step = requested_step
         elif action == 'complete':
-            if progress.status != TourProgress.Status.IN_PROGRESS or progress.current_step != len(steps) - 1:
+            if (
+                progress.status != TourProgress.Status.IN_PROGRESS
+                or requested_step != progress.current_step
+                or progress.current_step != len(steps) - 1
+            ):
                 return render(request, 'accounts/partials/tour_state.html', {'tour_error': 'Finish the last tour step first.'}, status=400)
             progress.status = TourProgress.Status.COMPLETED
             progress.completed_at = timezone.now()
@@ -287,6 +293,8 @@ def tour_replay(request):
         return redirect_to_login(request.get_full_path())
     if request.method != 'POST':
         return HttpResponse('Method not allowed.', status=405)
+    if _tour_rate_limited(request.user):
+        return HttpResponse('Please wait a moment before replaying the tour.', status=429)
     progress, _ = TourProgress.objects.get_or_create(
         user=request.user,
         defaults={'tour_version': TOUR_VERSION},

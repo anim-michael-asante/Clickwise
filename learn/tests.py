@@ -134,6 +134,26 @@ class EmailLabTests(TestCase):
         values.update(overrides)
         return EmailLab.objects.create(**values)
 
+    def test_completed_attempt_result_page_renders_feedback(self):
+        lab = self.make_lab('completed-result')
+        attempt = LabAttempt.objects.create(
+            user=self.user,
+            lab=lab,
+            verdict='phishing',
+            score=8,
+            status=LabAttempt.Status.COMPLETED,
+            is_scored=True,
+            completed_at=timezone.now(),
+        )
+
+        response = self.client.get(reverse('learn:lab-result', args=[attempt.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, lab.title)
+        self.assertContains(response, 'CORRECT CHOICE')
+        self.assertContains(response, 'The sender uses an unexpected domain.')
+        self.assertContains(response, '+8')
+
     def test_lab_player_does_not_receive_answer_key_and_email_html_is_sanitized(self):
         lab = self.make_lab(body_html='<p onclick="run()">Hello <script>run()</script><a href="https://portal.test">Review</a></p>')
         EmailLabLink.objects.create(lab=lab, display_text='Review', real_url='https://portal.test/login')

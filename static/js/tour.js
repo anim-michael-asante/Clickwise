@@ -106,6 +106,9 @@
         height: `${rect.height + 10}px`,
       });
       placeBubble(rect);
+    } else if (activeTarget && !activeTarget.isConnected && bubble.hidden === false) {
+      if (index < stepCount - 1) actionFor("tour-next");
+      else actionFor("tour-complete");
     } else if (!welcome.hidden) {
       setShade(null);
       spotlight.hidden = true;
@@ -118,12 +121,13 @@
 
   function recoverTarget() {
     if (recoveringTarget) return;
-    const step = config.steps[index];
+    const stepIndex = index;
+    const step = config.steps[stepIndex];
     if (!step?.target) return;
     recoveringTarget = true;
     findTarget(step).then((target) => {
       recoveringTarget = false;
-      if (root.hidden || index !== config.step && pending) return;
+      if (root.hidden || index !== stepIndex) return;
       if (target) {
         activeTarget = target;
         schedulePosition();
