@@ -31,7 +31,7 @@
           </a>
         </li>
         <li>
-          <a class="sidebar-link" href="{% url 'game:section' 'reports' %}" data-section="Reports">
+          <a class="sidebar-link{% if active_section == 'reports' %} is-active{% endif %}" href="{% url 'reports:index' %}" data-section="Reports"{% if active_section == 'reports' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg>
             <span>Reports</span>
           </a>

@@ -1233,6 +1233,8 @@ def reset_weekly_leaderboard(request):
 
 @staff_required
 def section(request, slug):
+    if slug == 'reports':
+        return redirect('reports:index')
     if slug == 'participants':
         organization, _, _ = _dashboard_context(request.user)
         return _participants_page(request, organization)

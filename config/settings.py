@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     'accounts.apps.AccountsConfig',
     'game.apps.GameConfig',
     'learn.apps.LearnConfig',
+    'reports.apps.ReportsConfig',
 ]
 
 MIDDLEWARE = [

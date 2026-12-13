@@ -1,0 +1,242 @@
+<div id="reports-dashboard-content" aria-busy="false">
+  <form class="reports-filters" method="get" action="{% url 'reports:index' %}"
+        hx-get="{% url 'reports:kpis' %}" hx-target="#reports-dashboard-content"
+        hx-swap="outerHTML" hx-trigger="change, submit" hx-indicator="#reports-loading"
+        aria-label="Report filters">
+    {% if request.user.is_superuser %}
+      <label class="reports-filter">
+        <span>{{ form.organization.label }}</span>
+        {{ form.organization }}
+        {% for error in form.organization.errors %}<span id="id_organization_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+      </label>
+    {% endif %}
+    <label class="reports-filter">
+      <span>{{ form.date_range.label }}</span>
+      {{ form.date_range }}
+      {% for error in form.date_range.errors %}<span id="id_date_range_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+    </label>
+    <fieldset class="reports-custom-dates" data-custom-date-range{% if not form.is_custom_range %} hidden{% endif %}>
+      <legend>Custom dates</legend>
+      <label class="reports-filter">
+        <span>{{ form.date_from.label }}</span>
+        {{ form.date_from }}
+        {% for error in form.date_from.errors %}<span id="id_date_from_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+      </label>
+      <label class="reports-filter">
+        <span>{{ form.date_to.label }}</span>
+        {{ form.date_to }}
+        {% for error in form.date_to.errors %}<span id="id_date_to_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+      </label>
+    </fieldset>
+    <label class="reports-filter">
+      <span>{{ form.difficulty.label }}</span>
+      {{ form.difficulty }}
+      {% for error in form.difficulty.errors %}<span id="id_difficulty_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+    </label>
+    <label class="reports-filter">
+      <span>{{ form.team.label }}</span>
+      {{ form.team }}
+      {% for error in form.team.errors %}<span id="id_team_errors" class="reports-field-error" role="alert">{{ error }}</span>{% endfor %}
+    </label>
+    <button class="primary-button reports-apply-button" type="submit">Apply filters</button>
+    <output class="reports-filter-feedback" aria-live="polite">
+      Filters update report data without reloading the page.
+    </output>
+  </form>
+
+  <div class="reports-loading" id="reports-loading" role="status" aria-live="polite">
+    <span class="reports-skeleton-card"></span>
+    <span class="reports-skeleton-card"></span>
+    <span class="reports-skeleton-card"></span>
+    <span class="reports-skeleton-card"></span>
+    <span class="visually-hidden">Updating report metrics</span>
+  </div>
+
+  {% include 'reports/partials/kpis.html' %}
+
+  {% if not form.errors %}
+    <div class="reports-actions">
+      <a class="secondary-button reports-export-button"
+         href="{% url 'reports:export-csv' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        Export CSV
+      </a>
+    </div>
+
+    <section class="reports-chart-grid" aria-label="Performance charts">
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="line" data-chart-axis="percent"
+               data-chart-url="{% url 'reports:accuracy-trend' %}"
+               data-x-title="Date" data-y-title="Accuracy (%)">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Accuracy over time</h3>
+            <p>Correct classifications across the selected period.</p>
+          </div>
+          <label class="reports-chart-granularity">
+            <span>View by</span>
+            <select data-chart-granularity aria-label="Accuracy trend interval">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </label>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Accuracy percentage over time by lab difficulty' %}
+      </article>
+
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="bar" data-chart-axis="count"
+               data-chart-url="{% url 'reports:attempts-by-lab' %}"
+               data-x-title="Lab" data-y-title="Attempts">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Attempts per lab</h3>
+            <p>Top 10 labs, grouped by outcome.</p>
+          </div>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Correct and incorrect attempts grouped by lab' %}
+      </article>
+
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="horizontal-bar" data-chart-axis="count"
+               data-chart-url="{% url 'reports:missed-flags' %}"
+               data-x-title="Missed attempts" data-y-title="Red flag">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Most-missed red flags</h3>
+            <p>Signals learners should practise spotting.</p>
+          </div>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Most frequently missed phishing red flags' %}
+      </article>
+
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="doughnut" data-chart-axis="count"
+               data-chart-url="{% url 'reports:outcomes' %}"
+               data-x-title="Outcome" data-y-title="Attempts">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Attempt outcomes</h3>
+            <p>Completed attempts and in-progress attempts.</p>
+          </div>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Correct, incorrect and skipped attempt totals' %}
+      </article>
+
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="bar" data-chart-axis="percent"
+               data-chart-url="{% url 'reports:accuracy-by-difficulty' %}"
+               data-x-title="Difficulty" data-y-title="Accuracy (%)">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Accuracy by difficulty</h3>
+            <p>Correct classifications per completed attempt.</p>
+          </div>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Accuracy percentage for easy, medium and hard labs' %}
+      </article>
+
+      <article class="reports-chart-card" data-report-chart
+               data-chart-type="dual-line" data-chart-axis="dual"
+               data-chart-url="{% url 'reports:points-active' %}"
+               data-x-title="Week" data-y-title="Points and active users">
+        <header class="reports-chart-heading">
+          <div>
+            <h3>Points and active users</h3>
+            <p>Weekly points earned alongside distinct learners.</p>
+          </div>
+        </header>
+        {% include 'reports/partials/chart_body.html' with accessible_name='Weekly points earned and active user totals' %}
+      </article>
+    </section>
+
+    <section class="reports-table-section" aria-labelledby="reports-leaderboard-heading">
+      <header class="reports-table-heading">
+        <div>
+          <h3 id="reports-leaderboard-heading">Leaderboard</h3>
+          <p>Scores and accuracy for the selected filters.</p>
+        </div>
+      </header>
+      <div class="reports-table-scroll">
+        <table class="reports-table">
+          <caption class="visually-hidden">Learner leaderboard</caption>
+          <thead>
+            <tr>
+              <th scope="col"><a href="{{ leaderboard_sort_links.rank }}">Rank</a></th>
+              <th scope="col"><a href="{{ leaderboard_sort_links.name }}">User</a></th>
+              <th scope="col"><a href="{{ leaderboard_sort_links.points }}">Points</a></th>
+              <th scope="col"><a href="{{ leaderboard_sort_links.accuracy }}">Accuracy</a></th>
+              <th scope="col"><a href="{{ leaderboard_sort_links.streak }}">Streak</a></th>
+              <th scope="col"><a href="{{ leaderboard_sort_links.last_active }}">Last active</a></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in leaderboard_page %}
+              <tr>
+                <td>{{ row.rank }}</td>
+                <th scope="row">{{ row.name }}</th>
+                <td>{{ row.points }}</td>
+                <td>{% if row.accuracy is not None %}{{ row.accuracy|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>{{ row.streak }} days</td>
+                <td>{% if row.last_active %}<time datetime="{{ row.last_active|date:'c' }}">{{ row.last_active|date:'M j, Y' }}</time>{% else %}Never{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6">No participants match these filters.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include 'reports/partials/pagination.html' with page=leaderboard_page page_urls=leaderboard_page_urls label='Leaderboard pages' %}
+    </section>
+
+    <section class="reports-table-section" aria-labelledby="reports-at-risk-heading">
+      <header class="reports-table-heading">
+        <div>
+          <h3 id="reports-at-risk-heading">At-risk users</h3>
+          <p>Below 50% accuracy or inactive for at least 14 days.</p>
+        </div>
+      </header>
+      <div class="reports-table-scroll">
+        <table class="reports-table">
+          <caption class="visually-hidden">Learners who may need support</caption>
+          <thead>
+            <tr>
+              <th scope="col">User</th>
+              <th scope="col">Accuracy</th>
+              <th scope="col">Last active</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Reminder</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in at_risk_page %}
+              <tr>
+                <th scope="row">{{ row.name }}</th>
+                <td>{% if row.accuracy is not None %}{{ row.accuracy|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>{% if row.last_active %}<time datetime="{{ row.last_active|date:'c' }}">{{ row.last_active|date:'M j, Y' }}</time>{% else %}Never{% endif %}</td>
+                <td>{{ row.risk_reasons|join:', ' }}</td>
+                <td>
+                  <div id="reminder-status-{{ row.user_id }}" aria-live="polite"></div>
+                  <form method="post" action="{% url 'reports:send-reminder' row.user_id %}"
+                        hx-post="{% url 'reports:send-reminder' row.user_id %}"
+                        hx-target="#reminder-status-{{ row.user_id }}" hx-swap="innerHTML">
+                    {% csrf_token %}
+                    {% if request.user.is_superuser and form.organization.value %}
+                      <input type="hidden" name="organization" value="{{ form.organization.value }}">
+                    {% endif %}
+                    <button class="secondary-button reports-reminder-button" type="submit">
+                      Send reminder
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5">No users currently meet the at-risk criteria.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include 'reports/partials/pagination.html' with page=at_risk_page page_urls=at_risk_page_urls label='At-risk user pages' %}
+      <p class="reports-reminder-note">Reminder delivery is not configured. The action will not send a message.</p>
+    </section>
+  {% endif %}
+</div>

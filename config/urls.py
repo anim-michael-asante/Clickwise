@@ -57,6 +57,7 @@ urlpatterns = [
         ),
         name='password_reset_complete',
     ),
+    path('admin-panel/reports/', include('reports.urls')),
     path('dashboard/', include('game.urls')),
     path('learn/', include('learn.urls')),
     path('admin/', admin.site.urls),

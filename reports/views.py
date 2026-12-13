@@ -1,0 +1,452 @@
+import csv
+import io
+from datetime import timedelta
+from functools import wraps
+
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import EmptyPage, Paginator
+from django.http import (
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponseNotFound,
+    JsonResponse,
+    StreamingHttpResponse,
+)
+from django.shortcuts import render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from game.models import Organization, OrganizationMembership, Team
+
+from .forms import ReportFilterForm
+from .services import (
+    get_accuracy_by_difficulty,
+    get_accuracy_trend,
+    get_attempts_by_lab,
+    get_kpi_metrics,
+    get_missed_flags,
+    get_outcomes,
+    get_points_active,
+    get_report_tables,
+)
+
+
+TABLE_PARAMS = {'leaderboard_sort', 'leaderboard_page', 'at_risk_page'}
+LEADERBOARD_SORTS = {
+    'rank', 'points', '-points', 'accuracy', '-accuracy',
+    'streak', '-streak', 'last_active', '-last_active', 'name', '-name',
+}
+def reports_staff_required(view):
+    @wraps(view)
+    def wrapped_view(request, *args, **kwargs):
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return HttpResponseForbidden('Staff access is required.')
+        return view(request, *args, **kwargs)
+
+    return wrapped_view
+
+
+def _report_scope(user):
+    if user.is_superuser:
+        return Organization.objects.order_by('name'), None
+    membership = (
+        OrganizationMembership.objects
+        .filter(
+            user=user,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        .select_related('organization')
+        .order_by('organization__name', 'organization_id')
+        .first()
+    )
+    if membership is None:
+        raise PermissionDenied
+    return Organization.objects.filter(pk=membership.organization_id), membership.organization
+
+
+def _sort_leaderboard(rows, sort):
+    if sort in {'rank', 'points'}:
+        return rows
+    if sort == '-points':
+        return sorted(rows, key=lambda row: (row['points'], row['name'].casefold()))
+    if sort == 'accuracy':
+        return sorted(
+            rows,
+            key=lambda row: (
+                row['accuracy'] is not None,
+                row['accuracy'] if row['accuracy'] is not None else 0,
+            ),
+            reverse=True,
+        )
+    if sort == '-accuracy':
+        return sorted(
+            rows,
+            key=lambda row: (
+                row['accuracy'] is None,
+                row['accuracy'] if row['accuracy'] is not None else 0,
+            ),
+        )
+    if sort == 'streak':
+        return sorted(rows, key=lambda row: row['streak'], reverse=True)
+    if sort == '-streak':
+        return sorted(rows, key=lambda row: row['streak'])
+    if sort == 'last_active':
+        return sorted(
+            rows,
+            key=lambda row: (row['last_active'] is not None, row['last_active']),
+            reverse=True,
+        )
+    if sort == '-last_active':
+        return sorted(
+            rows,
+            key=lambda row: (row['last_active'] is None, row['last_active']),
+        )
+    if sort == 'name':
+        return sorted(rows, key=lambda row: row['name'].casefold())
+    return sorted(rows, key=lambda row: row['name'].casefold(), reverse=True)
+
+
+def _query_url(request, key, value):
+    query = request.GET.copy()
+    query[key] = str(value)
+    if key == 'leaderboard_sort':
+        query['leaderboard_page'] = '1'
+    return f'?{query.urlencode()}'
+
+
+def _mark_form_errors(form):
+    for field_name in form.errors:
+        if field_name in form.fields:
+            form.fields[field_name].widget.attrs.update({
+                'aria-invalid': 'true',
+                'aria-describedby': f'id_{field_name}_errors',
+            })
+
+
+def _report_context(request, allowed_extra_params=(), include_tables=True):
+    organizations, fixed_organization = _report_scope(request.user)
+    data = request.GET.copy()
+    data.setdefault('date_range', '30')
+    data.setdefault('difficulty', 'all')
+    form = ReportFilterForm(
+        data,
+        user=request.user,
+        accessible_organizations=organizations,
+    )
+    valid = form.is_valid()
+    allowed_keys = set(form.fields) | set(allowed_extra_params)
+    if include_tables:
+        allowed_keys |= TABLE_PARAMS
+    if set(request.GET.keys()) - allowed_keys:
+        form.add_error(None, 'Unsupported report filter.')
+        valid = False
+    for field_name in set(request.GET.keys()) & allowed_keys:
+        if len(request.GET.getlist(field_name)) > 1:
+            form.add_error(None, 'Use only one value for this filter.')
+            valid = False
+
+    sort = request.GET.get('leaderboard_sort', 'points')
+    if include_tables and sort not in LEADERBOARD_SORTS:
+        form.add_error(None, 'Choose a supported leaderboard sort.')
+        valid = False
+    page_values = {}
+    if include_tables:
+        for key in ('leaderboard_page', 'at_risk_page'):
+            raw_page = request.GET.get(key, '1')
+            if not raw_page.isdecimal() or int(raw_page) < 1:
+                form.add_error(None, 'Choose a valid table page.')
+                valid = False
+            else:
+                page_values[key] = int(raw_page)
+    if not valid:
+        _mark_form_errors(form)
+        return {'form': form, 'metrics': [], 'has_attempts': False}, 400
+
+    filters = form.cleaned_data
+    if filters['date_range'] == 'custom':
+        date_from = filters['date_from']
+        date_to = filters['date_to']
+    else:
+        date_to = timezone.localdate()
+        date_from = date_to - timedelta(days=int(filters['date_range']) - 1)
+
+    selected_organization = (
+        filters.get('organization') if request.user.is_superuser else fixed_organization
+    )
+    organization_ids = (
+        [selected_organization.pk]
+        if selected_organization
+        else list(organizations.values_list('pk', flat=True))
+    )
+    team = filters.get('team')
+    filter_values = {
+        'difficulty': filters['difficulty'],
+        'team_id': team.pk if team else None,
+    }
+    report_data = get_kpi_metrics(
+        organization_ids,
+        date_from,
+        date_to,
+        **filter_values,
+    )
+    context = {
+        'form': form,
+        'metrics': report_data['metrics'],
+        'has_attempts': report_data['has_attempts'],
+        'date_from': date_from,
+        'date_to': date_to,
+        'organization_ids': organization_ids,
+        'difficulty': filters['difficulty'],
+        'team_id': team.pk if team else None,
+        'filter_values': filter_values,
+    }
+    if not include_tables:
+        return context, 200
+
+    tables = get_report_tables(
+        organization_ids,
+        date_from,
+        date_to,
+        **filter_values,
+    )
+    leaderboard_rows = _sort_leaderboard(tables['leaderboard'], sort)
+    table_contexts = (
+        ('leaderboard', 'leaderboard_page', leaderboard_rows),
+        ('at_risk', 'at_risk_page', tables['at_risk']),
+    )
+    for table_name, page_key, rows in table_contexts:
+        paginator = Paginator(rows, 10)
+        try:
+            page = paginator.page(page_values[page_key])
+        except EmptyPage:
+            form.add_error(None, 'That table page does not exist.')
+            _mark_form_errors(form)
+            return {'form': form, 'metrics': [], 'has_attempts': False}, 400
+        context[f'{table_name}_page'] = page
+        context[f'{table_name}_page_urls'] = {
+            'previous': (
+                _query_url(request, page_key, page.previous_page_number())
+                if page.has_previous() else None
+            ),
+            'next': (
+                _query_url(request, page_key, page.next_page_number())
+                if page.has_next() else None
+            ),
+        }
+    context['leaderboard_sort'] = sort
+    context['leaderboard_sort_links'] = {
+        'rank': _query_url(request, 'leaderboard_sort', 'rank'),
+        'points': _query_url(
+            request, 'leaderboard_sort',
+            '-points' if sort == 'points' else 'points',
+        ),
+        'accuracy': _query_url(
+            request, 'leaderboard_sort',
+            '-accuracy' if sort == 'accuracy' else 'accuracy',
+        ),
+        'streak': _query_url(
+            request, 'leaderboard_sort',
+            '-streak' if sort == 'streak' else 'streak',
+        ),
+        'last_active': _query_url(
+            request, 'leaderboard_sort',
+            '-last_active' if sort == 'last_active' else 'last_active',
+        ),
+        'name': _query_url(
+            request, 'leaderboard_sort',
+            '-name' if sort == 'name' else 'name',
+        ),
+    }
+    return context, 200
+
+
+def _set_private_response_headers(response):
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@reports_staff_required
+def dashboard(request):
+    context, status = _report_context(request)
+    context['active_section'] = 'reports'
+    return _set_private_response_headers(
+        render(request, 'reports/dashboard.html', context, status=status),
+    )
+
+
+@reports_staff_required
+def kpis(request):
+    context, status = _report_context(request)
+    return _set_private_response_headers(
+        render(
+            request,
+            'reports/partials/dashboard_content.html',
+            context,
+            status=status,
+        ),
+    )
+
+
+def _chart_response(request, service, allowed_extra_params=()):
+    context, status = _report_context(
+        request,
+        allowed_extra_params=allowed_extra_params,
+        include_tables=False,
+    )
+    if status != 200:
+        return JsonResponse({'error': 'Invalid report filters.'}, status=400)
+    options = dict(context['filter_values'])
+    if 'granularity' in allowed_extra_params:
+        granularity = request.GET.get('granularity', 'daily')
+        if granularity not in {'daily', 'weekly'}:
+            return JsonResponse({'error': 'Unsupported chart granularity.'}, status=400)
+        options['granularity'] = granularity
+    data = service(
+        context['organization_ids'],
+        context['date_from'],
+        context['date_to'],
+        **options,
+    )
+    return _set_private_response_headers(JsonResponse(data))
+
+
+@reports_staff_required
+@require_GET
+def accuracy_trend(request):
+    return _chart_response(request, get_accuracy_trend, ('granularity',))
+
+
+@reports_staff_required
+@require_GET
+def attempts_by_lab(request):
+    return _chart_response(request, get_attempts_by_lab)
+
+
+@reports_staff_required
+@require_GET
+def missed_flags(request):
+    return _chart_response(request, get_missed_flags)
+
+
+@reports_staff_required
+@require_GET
+def outcomes(request):
+    return _chart_response(request, get_outcomes)
+
+
+@reports_staff_required
+@require_GET
+def accuracy_by_difficulty(request):
+    return _chart_response(request, get_accuracy_by_difficulty)
+
+
+@reports_staff_required
+@require_GET
+def points_active(request):
+    return _chart_response(request, get_points_active)
+
+
+def _csv_row(values):
+    buffer = io.StringIO(newline='')
+    csv.writer(buffer).writerow(values)
+    return buffer.getvalue().encode('utf-8')
+
+
+@reports_staff_required
+@require_GET
+def export_csv(request):
+    context, status = _report_context(request)
+    if status != 200:
+        return HttpResponse('Invalid report filters.', status=400)
+
+    def rows():
+        yield b'\xef\xbb\xbf'
+        yield _csv_row(['Clickwise Admin Report'])
+        yield _csv_row(['Date range', context['date_from'], context['date_to']])
+        yield _csv_row([])
+        yield _csv_row(['KPI', 'Value'])
+        for metric in context['metrics']:
+            yield _csv_row([
+                metric['label'],
+                f"{metric['display_value']}{metric['unit']}",
+            ])
+        yield _csv_row([])
+        yield _csv_row(['Chart', 'Label', 'Series', 'Value'])
+        chart_services = (
+            ('Accuracy trend', get_accuracy_trend, {}),
+            ('Attempts per lab', get_attempts_by_lab, {}),
+            ('Most-missed red flags', get_missed_flags, {}),
+            ('Outcomes', get_outcomes, {}),
+            ('Accuracy by difficulty', get_accuracy_by_difficulty, {}),
+            ('Points and active users', get_points_active, {}),
+        )
+        for chart_name, service, extras in chart_services:
+            chart_data = service(
+                context['organization_ids'],
+                context['date_from'],
+                context['date_to'],
+                **context['filter_values'],
+                **extras,
+            )
+            for dataset in chart_data['datasets']:
+                for label, value in zip(chart_data['labels'], dataset['data']):
+                    yield _csv_row([chart_name, label, dataset['label'], value])
+        yield _csv_row([])
+        yield _csv_row(['Leaderboard'])
+        yield _csv_row(['Rank', 'User', 'Points', 'Accuracy %', 'Streak', 'Last active'])
+        for row in context['leaderboard_page'].paginator.object_list:
+            yield _csv_row([
+                row['rank'],
+                row['name'],
+                row['points'],
+                row['accuracy'] if row['accuracy'] is not None else '',
+                row['streak'],
+                row['last_active'] or '',
+            ])
+        yield _csv_row([])
+        yield _csv_row(['At-risk users'])
+        yield _csv_row(['User', 'Accuracy %', 'Last active', 'Reason'])
+        for row in context['at_risk_page'].paginator.object_list:
+            yield _csv_row([
+                row['name'],
+                row['accuracy'] if row['accuracy'] is not None else '',
+                row['last_active'] or '',
+                '; '.join(row['risk_reasons']),
+            ])
+
+    response = StreamingHttpResponse(rows(), content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="clickwise-admin-report.csv"'
+    return _set_private_response_headers(response)
+
+
+@reports_staff_required
+@require_POST
+def send_reminder(request, user_id):
+    organizations, fixed_organization = _report_scope(request.user)
+    if request.user.is_superuser:
+        organization_id = request.POST.get('organization')
+        accessible = organizations
+        if organization_id:
+            if not organization_id.isdecimal():
+                return HttpResponseNotFound('Participant not found.')
+            accessible = accessible.filter(pk=organization_id)
+        organization_ids = list(accessible.values_list('pk', flat=True))
+    else:
+        organization_ids = [fixed_organization.pk]
+    if not organization_ids:
+        return HttpResponseNotFound('Participant not found.')
+    member = OrganizationMembership.objects.filter(
+        organization_id__in=organization_ids,
+        user_id=user_id,
+        role=OrganizationMembership.Role.PARTICIPANT,
+        is_active=True,
+    ).exists()
+    if not member:
+        return HttpResponseNotFound('Participant not found.')
+    response = render(
+        request,
+        'reports/partials/reminder_unavailable.html',
+        status=503,
+    )
+    return _set_private_response_headers(response)

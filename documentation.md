@@ -32,10 +32,11 @@ configured SMTP backend outside DEBUG.
 
 ## Build Phase Log
 
-- **Current phase:** Django application with participant and staff shells,
-  workspace management, practice rounds, and a database-backed learning
-  library. The local database is SQLite; production deployment configuration
-  is still required.
+- **Current phase:** Reports pass 1 is complete: staff route, tenant-scoped
+  aggregation services, cache invalidation, and data-backed KPI filters/cards.
+  Reports pass 2 is complete: chart APIs and local Chart.js, leaderboard and
+  at-risk tables, CSV export, and a DEBUG-only demo-data command. The local
+  database is SQLite; production deployment configuration is still required.
 - **Completed:** Django project scaffold and dependency declaration; this
   product brief and initial design palette; functional sign-up, login, and
   logout routes; user/profile creation and session login; sign-up and login
@@ -43,9 +44,11 @@ configured SMTP backend outside DEBUG.
   password visibility, expiring password-reset workflow, responsive dashboard UI,
   organization-scoped training data schema with database constraints and an
   initial Free plan record, database-backed staff dashboard summaries, and a
-  resumable, role-aware first-run onboarding tour.
-- **Not yet implemented:** Campaign lifecycle, scenario authoring, aggregate
-  reporting/export, and path/module completion tracking.
+  resumable, role-aware first-run onboarding tour; Reports app and route,
+  tenant-scoped KPI and chart services with five-minute caching/invalidation,
+  HTMX-driven filters/cards/charts, tables, CSV export, and synthetic demo data.
+- **Not yet implemented:** Campaign lifecycle, scenario authoring, and
+  path/module completion tracking.
 
 ## Database Schema
 
@@ -65,6 +68,11 @@ configured SMTP backend outside DEBUG.
   the answer and scenario classification; average response times, attempt
   counts, scores, and dashboard totals must be calculated from these records,
   not stored as duplicate counters.
+- `LabAttempt` stores learning-lab verdicts, scores, completion times, and
+  organization scope; `LabFlagOutcome` stores per-attempt red-flag results.
+  Reporting aggregates use these existing records. Migration
+  `learn.0004_lab_attempt_user_completed_idx` adds a `(user, completed_at)`
+  index for period-scoped participant aggregates.
 - The migration creates the actual Free plan configuration with a 50-seat
   limit. It does not create sample organizations, participants, teams,
   scenarios, rounds, attempts, or red-flag outcomes.
@@ -279,8 +287,21 @@ authentication. Password reset links expire after one hour.
 
 ## API Routes
 
-No application API routes are currently documented or implemented. Define and
-document routes only when the backend feature is approved and built.
+- `GET /admin-panel/reports/` renders the staff-only Reports dashboard and its
+  KPI cards, charts, and tables.
+- `GET /admin-panel/reports/kpis/` returns the KPI partial for HTMX filter
+  changes.
+- `GET /admin-panel/reports/api/accuracy-trend/` returns daily or weekly
+  accuracy series, grouped by difficulty.
+- `GET /admin-panel/reports/api/attempts-by-lab/`,
+  `/api/missed-flags/`, `/api/outcomes/`,
+  `/api/accuracy-by-difficulty/`, and `/api/points-active/` return the
+  remaining chart datasets.
+- `GET /admin-panel/reports/export.csv` streams the current filtered dashboard
+  data as UTF-8 with a BOM.
+- `POST /admin-panel/reports/reminders/<user_id>/` validates the participant's
+  workspace membership, then returns an explicit 503 because reminders are not
+  configured; no message is sent.
 
 ## Security Notes
 
@@ -301,10 +322,10 @@ document routes only when the backend feature is approved and built.
 - Organization membership, unique relationship constraints, and
   organization-scoped model validation provide the initial tenant-isolation
   boundary. Dashboard queries are restricted to an active admin membership,
-  and every query is scoped to that organization; schema constraints alone do
-  not authorize a user. When a staff account has multiple active admin
-  memberships, the dashboard currently selects the first organization by name;
-  a workspace selector is not implemented.
+  and every report query is scoped to accessible organization IDs; schema
+  constraints alone do not authorize a user. Superusers can switch among
+  organizations. Staff with multiple active organization-admin memberships
+  are scoped to the first organization by name.
 - `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`, and comma-separated
   `DJANGO_ALLOWED_HOSTS` are required for non-debug deployments. In that mode,
   HTTPS redirects, secure session/CSRF cookies, and HSTS are enabled. Configure
@@ -323,6 +344,13 @@ document routes only when the backend feature is approved and built.
 - Lab email HTML is sanitized before storage and shown in a sandboxed iframe.
   Scores are calculated server-side, and a database uniqueness constraint
   permits only one scored result per user and lab.
+- Reports require staff access plus an active organization-admin membership;
+  superusers can select an organization. All aggregates are scoped by the
+  selected organization IDs, filters are validated against allowed choices,
+  and responses use `private, no-store`. KPI and chart caches are keyed by
+  organization and filters and invalidated after attempt or flag-outcome saves
+  commit. Chart responses contain aggregates only; names appear only in the
+  leaderboard and at-risk tables.
 - Login throttling uses Django Axes. Password-reset requests use a generic
   response and are rate limited by source IP. Mutating browser requests use
   Django CSRF protection.
@@ -336,6 +364,29 @@ document routes only when the backend feature is approved and built.
   required CI checks before production deployment.
 
 ## Design Decisions
+
+### Reports definitions
+
+- Active users are distinct users with a completed lab attempt in the selected
+  period. Labs completed counts completed attempts; accuracy is correct verdicts
+  divided by completed attempts.
+- The project has no separate report-phishing action. As approved, phish-report
+  rate is the share of attempts on phishing labs answered with a phishing
+  verdict. “Random” difficulty means all difficulty levels.
+- Period comparisons use an immediately preceding window of the same inclusive
+  duration. Report dates use the configured local timezone and completion time.
+- In-progress attempts started during the selected period appear as “Skipped”
+  in the outcomes chart; the model has no persisted skipped state.
+- Leaderboard points and accuracy use the selected period. Streak is consecutive
+  days with completed lab activity through today, filtered by selected team and
+  difficulty. At-risk users have under 50% period accuracy or no completed or
+  in-progress lab activity in the last 14 days.
+- Chart.js 4.6.3 is served from `static/vendor/` with its MIT license; no CDN is
+  used. The chart cards describe their series in text, support reduced motion,
+  and are destroyed/recreated after HTMX swaps.
+- Demo report records are synthetic and are created only by
+  `python manage.py seed_reports_demo` when `DEBUG=true`. Reminders remain
+  unavailable because Celery and a report email workflow are not configured.
 
 ### Wordmark
 
@@ -397,10 +448,11 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 ## Known Limitations
 
-- Campaign lifecycle, report export, and learner path/module completion records
-  are not implemented. Learning-path progress on the detail page is calculated
-  from scored lab attempts and visible path steps; it is not a separately
-  persisted completion record.
+- Report charts, leaderboard and at-risk tables, CSV export, demo report data,
+  and a Celery reminder task are not implemented. Celery is not configured in
+  this repository and was not added. Learning-path progress on the detail page
+  is calculated from scored lab attempts and visible path steps; it is not a
+  separately persisted completion record.
 - The admin dashboard supports workspace, participant, and team management but
   does not yet include workspace switching or scenario-authoring screens. No
   sample organizations or training records are seeded; an administrator must

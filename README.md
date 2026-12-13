@@ -19,6 +19,8 @@ learning content.
 - Published learning paths and modules managed through Django admin.
 - Workspace-scoped participant and team management, weekly and all-time league
   tables, and a staff dashboard.
+- Tenant-scoped admin reports with KPI cards, local Chart.js visualizations,
+  leaderboards, at-risk summaries, and CSV export.
 - Responsive participant and staff interfaces with Django templates and HTMX.
 
 ## Requirements
@@ -68,6 +70,32 @@ python manage.py load_practice_scenarios <workspace-id>
 ```
 
 Only use fictional training content and authorized audiences.
+
+## Admin reports
+
+Staff who are active admins for a workspace can open Reports from the staff
+dashboard. Superusers can select a workspace. To create synthetic development
+data, run:
+
+```powershell
+python manage.py seed_reports_demo
+```
+
+The command is available only with `DEBUG=true`; select **Clickwise Demo
+Reports** in the Reports organization filter. The seed uses fictional users,
+workspace-owned labs, and repeatable outcome data.
+
+### Adding a report chart
+
+Add a tenant-scoped aggregate service in `reports/services.py` that returns
+`labels`, `datasets`, `has_data`, and a readable `summary`. Add a staff-only
+JSON route in `reports/urls.py` and its view in `reports/views.py`, then add a
+chart card to `reports/templates/reports/partials/dashboard_content.html`
+using the shared `chart_body.html` partial. The card's `data-chart-type` must
+match a supported type in `static/js/reports.js`; include axis titles, unit
+formatting, and an accessible summary. Add focused service, tenant-scope, and
+endpoint tests in `reports/tests.py`. Do not include names or other personal
+data in chart responses.
 
 ## Checks
 

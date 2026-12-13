@@ -1,0 +1,32 @@
+{% extends "game/base_app.html" %}
+{% load static %}
+
+{% block title %}Reports | Clickwise{% endblock %}
+
+{% block head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/reports.css' %}?v=reports-2">
+{% endblock %}
+
+{% block content %}
+<section class="reports-page" aria-labelledby="reports-heading">
+  <header class="reports-header">
+    <div>
+      <p class="eyebrow">Workspace insights</p>
+      <h2 id="reports-heading">Reports</h2>
+      <p class="reports-intro">See how your team is building confidence spotting phishing.</p>
+    </div>
+  </header>
+  {% include 'reports/partials/dashboard_content.html' %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+  {{ block.super }}
+  {% if not tour_bootstrap %}
+    <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+    <script src="{% static 'js/htmx-config.js' %}" defer></script>
+  {% endif %}
+  <script src="{% static 'vendor/chart.umd.min.js' %}?v=4.6.3" defer></script>
+  <script src="{% static 'js/reports.js' %}?v=reports-2" defer></script>
+{% endblock %}

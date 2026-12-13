@@ -1,0 +1,11 @@
+{% if page.paginator.num_pages > 1 %}
+  <nav class="reports-pagination" aria-label="{{ label }}">
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page_urls.previous %}
+      <a class="secondary-button" href="{{ page_urls.previous }}">Previous</a>
+    {% endif %}
+    {% if page_urls.next %}
+      <a class="secondary-button" href="{{ page_urls.next }}">Next</a>
+    {% endif %}
+  </nav>
+{% endif %}

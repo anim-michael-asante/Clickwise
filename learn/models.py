@@ -279,6 +279,8 @@ class LabAttempt(models.Model):
         indexes = [
             models.Index(fields=('organization', 'completed_at'), name='lab_org_completed_idx'),
             models.Index(fields=('lab', 'completed_at'), name='lab_attempt_date_idx'),
+            models.Index(fields=('user', 'completed_at'), name='lab_user_completed_idx'),
+            models.Index(fields=('status', 'started_at'), name='lab_status_started_idx'),
         ]
 
 

@@ -1,0 +1,58 @@
+<section id="reports-kpi-region" class="reports-kpi-region"
+         aria-label="Key performance indicators" aria-live="polite" aria-busy="false">
+  {% if form.errors %}
+    <div class="reports-filter-error" role="alert">
+      <strong>Check the report filters.</strong>
+      <ul>
+        {% for field in form %}
+          {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% elif not has_attempts %}
+    <p class="reports-empty-state" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14h3l2-4 3 7 2-3h2"/></svg>
+      <span><strong>No attempts in this period yet.</strong> Try a broader date range to see workspace activity.</span>
+    </p>
+  {% endif %}
+
+  {% if metrics %}
+    <div class="reports-kpi-grid">
+      {% for metric in metrics %}
+        <article class="reports-kpi-card">
+          <div class="reports-kpi-heading">
+            <h3>{{ metric.label }}</h3>
+            <span class="reports-kpi-icon" aria-hidden="true">
+              {% if metric.key == 'active_users' %}
+                <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              {% elif metric.key == 'labs_completed' %}
+                <svg viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              {% elif metric.key == 'accuracy' %}
+                <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/></svg>
+              {% else %}
+                <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
+              {% endif %}
+            </span>
+          </div>
+          <p class="reports-kpi-value">{{ metric.display_value }}{% if metric.unit %}<span>{{ metric.unit }}</span>{% endif %}</p>
+          <div class="reports-kpi-trend is-{{ metric.direction }}">
+            {% if metric.direction == 'up' %}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg><span>{% if metric.change == 'New' %}New{% else %}Up {{ metric.change }}{% endif %}</span>
+            {% elif metric.direction == 'down' %}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg><span>Down {{ metric.change }}</span>
+            {% else %}
+              <span>{{ metric.change }}</span>
+            {% endif %}
+            <span class="reports-trend-context">vs previous period</span>
+          </div>
+          <svg class="reports-sparkline{% if metric.direction == 'down' %} is-negative{% endif %}"
+               viewBox="0 0 120 32" role="img" aria-label="{{ metric.sparkline_label }}">
+            <polyline points="{{ metric.sparkline_points }}"></polyline>
+          </svg>
+          <p class="reports-kpi-definition">{{ metric.description }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
