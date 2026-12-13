@@ -25,7 +25,7 @@
       <h1 id="status-title">{% block heading %}This page is unavailable{% endblock %}</h1>
       <p class="status-message">{% block message %}Please head back to Clickwise and try again.{% endblock %}</p>
       <div class="status-actions">
-        <a class="status-button status-button-primary" href="/">Back to Clickwise</a>
+        {% block primary_action %}<a class="status-button status-button-primary" href="/">Back to Clickwise</a>{% endblock %}
         {% block secondary_action %}{% endblock %}
       </div>
       <p class="status-tagline">Train your eye. Catch the phish.</p>

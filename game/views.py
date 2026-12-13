@@ -35,6 +35,7 @@ from .models import (
     Plan,
     Scenario,
     ScenarioAttempt,
+    SiteConfiguration,
     Team,
     TrainingRound,
     TrainingRoundScenario,
@@ -784,6 +785,22 @@ def dashboard(request):
 
 @staff_required
 @require_POST
+def toggle_maintenance_mode(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    config = SiteConfiguration.get_solo()
+    config.maintenance_mode = not config.maintenance_mode
+    config.maintenance_started_at = timezone.now() if config.maintenance_mode else None
+    config.save(update_fields=('maintenance_mode', 'maintenance_started_at'))
+    if config.maintenance_mode:
+        messages.warning(request, 'Maintenance mode is active. Participant access is paused site-wide.')
+    else:
+        messages.success(request, 'Maintenance mode is off. Participants can access Clickwise again.')
+    return redirect('game:dashboard')
+
+
+@staff_required
+@require_POST
 def create_workspace(request):
     if OrganizationMembership.objects.filter(
         user=request.user,
@@ -1130,6 +1147,7 @@ def _dashboard_response(
         'weekly_reset_at': reset_at,
         'join_code_reveal': reveal,
         'dashboard_data': _dashboard_context(request.user)[2],
+        'site_configuration': SiteConfiguration.get_solo() if request.user.is_superuser else None,
     })
     response['Cache-Control'] = 'private, no-store'
     return response

@@ -118,6 +118,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'config.middleware.PlayerMaintenanceModeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'config.middleware.IdleSessionTimeoutMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

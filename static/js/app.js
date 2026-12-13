@@ -234,3 +234,13 @@ if (dashboardSearch) {
     }));
   });
 }
+
+document.addEventListener("submit", (event) => {
+  const form = event.target.closest("form[data-confirm-submit]");
+  if (!form || form.dataset.confirmed === "true") return;
+  if (!window.confirm(form.dataset.confirmSubmit)) {
+    event.preventDefault();
+    return;
+  }
+  form.dataset.confirmed = "true";
+});

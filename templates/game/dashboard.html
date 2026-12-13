@@ -6,6 +6,16 @@
 {% block content %}
 <div class="dashboard-page">
   <div class="dashboard-content" data-dashboard-content>
+    {% if site_configuration %}
+      <section class="maintenance-control{% if site_configuration.maintenance_mode %} is-active{% endif %}" aria-labelledby="maintenance-heading">
+        <div><p class="eyebrow">Platform controls</p><h2 id="maintenance-heading">{% if site_configuration.maintenance_mode %}Maintenance mode is on{% else %}Maintenance mode is off{% endif %}</h2>
+          <p>{% if site_configuration.maintenance_mode %}Player access is paused. Staff can still use the dashboard.{% else %}Enable this to temporarily pause access for all players.{% endif %}</p>
+        </div>
+        <form method="post" action="{% url 'game:maintenance-toggle' %}"{% if not site_configuration.maintenance_mode %} data-confirm-submit="Enable maintenance mode for all players? Their pages will show the maintenance screen until you turn it off."{% endif %}>
+          {% csrf_token %}<button class="{% if site_configuration.maintenance_mode %}secondary-button{% else %}primary-button{% endif %}" type="submit">{% if site_configuration.maintenance_mode %}Turn maintenance off{% else %}Enable maintenance mode{% endif %}</button>
+        </form>
+      </section>
+    {% endif %}
     <section class="stat-grid" data-tour="admin-dashboard" aria-label="Key account metrics">
       <article class="stat-card stat-card-participants" data-tour="admin-participants" data-stat-card data-stat-value="{{ stats.total_users }}" data-zero-label="No users yet">
         <div class="stat-card-heading">
@@ -96,7 +106,7 @@
       </article>
     </section>
 
-    <div class="team-league-grid">
+    <div class="team-league-grid{% if organization %} has-workspace{% else %} needs-workspace{% endif %}">
       <section class="panel teams-panel" data-tour="admin-teams" aria-labelledby="teams-heading">
         <div class="panel-heading">
           <div>
@@ -172,7 +182,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M5 5v14h14V5M9 10h6M9 14h6"/></svg>
             <h3>Create a workspace</h3>
             <p>This adds an admin workspace to this account. You can then add users and teams.</p>
-            <form class="workspace-create-form" method="post" action="{% url 'game:workspace-create' %}">
+            <form id="workspace-create" class="workspace-create-form" method="post" action="{% url 'game:workspace-create' %}">
               {% csrf_token %}
               {% if workspace_form.non_field_errors %}<div class="field-error">{{ workspace_form.non_field_errors }}</div>{% endif %}
               <div class="team-field">
@@ -186,7 +196,7 @@
         {% endif %}
       </section>
 
-      <section class="panel league-panel" aria-labelledby="leaderboard-heading">
+      {% if organization %}<section class="panel league-panel" aria-labelledby="leaderboard-heading">
         <div class="panel-heading">
           <div>
             <p class="eyebrow">Participant view</p>
@@ -290,7 +300,7 @@
             </section>
           </div>
         {% endif %}
-      </section>
+      </section>{% endif %}
     </div>
 
     {% if organization %}<section class="panel lab-analytics-panel" aria-labelledby="lab-analytics-title"><div class="panel-heading"><div><p class="eyebrow">Learning activity</p><h2 id="lab-analytics-title">Email Safety Labs</h2></div><span class="panel-count">{{ stats.lab_completions }} completion{{ stats.lab_completions|pluralize }}</span></div><p>Earned points from completed labs: <strong>{{ stats.lab_points }}</strong></p></section>{% endif %}

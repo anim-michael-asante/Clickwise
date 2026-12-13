@@ -16,6 +16,7 @@ urlpatterns = [
     path('practice/summary/', views.player_summary, name='player-summary'),
     path('practice/team/join/', views.join_team, name='player-team-join'),
     path('', views.dashboard, name='dashboard'),
+    path('operations/maintenance/toggle/', views.toggle_maintenance_mode, name='maintenance-toggle'),
     path('workspace/create/', views.create_workspace, name='workspace-create'),
     path('users/create/', views.create_participant, name='user-create'),
     path('users/attach/', views.attach_existing_participant, name='user-attach'),

@@ -20,6 +20,7 @@ from .models import (
     ScenarioAttempt,
     ScenarioCategory,
     ScenarioRedFlag,
+    SiteConfiguration,
     Team,
     TeamMembership,
     TrainingRound,
@@ -551,6 +552,44 @@ class DashboardDataTests(TestCase):
         self.assertEqual(response.context['stats']['scenarios'], 0)
         self.assertEqual(response.context['dashboard_data']['scenarios'], [])
         self.assertContains(response, 'Create a workspace')
+        self.assertContains(response, 'class="team-league-grid needs-workspace"')
+        self.assertNotContains(response, 'League table')
+
+    def test_platform_superuser_can_pause_all_player_pages(self):
+        admin = get_user_model().objects.create_superuser(
+            username='platform_admin', email='admin@example.test', password='test-only-password',
+        )
+        player = get_user_model().objects.create_user(
+            username='maintenance_player', password='test-only-password',
+        )
+        self.client.force_login(admin)
+        dashboard = self.client.get(reverse('game:dashboard'))
+        self.assertContains(dashboard, 'Enable maintenance mode')
+        self.client.force_login(player)
+        self.assertEqual(self.client.post(reverse('game:maintenance-toggle')).status_code, 403)
+
+        self.client.force_login(admin)
+        response = self.client.post(reverse('game:maintenance-toggle'))
+        self.assertRedirects(response, reverse('game:dashboard'))
+        self.assertTrue(SiteConfiguration.get_solo().maintenance_mode)
+
+        self.client.force_login(player)
+        paused = self.client.get(reverse('learn:paths'))
+        self.assertEqual(paused.status_code, 503)
+        self.assertContains(paused, 'Player practice is paused', status_code=503)
+        self.assertEqual(paused['Retry-After'], '300')
+        self.assertContains(paused, 'Go to Sign in', status_code=503)
+        signed_out = self.client.post(reverse('logout'))
+        self.assertRedirects(signed_out, reverse('login'))
+        self.assertEqual(self.client.get(reverse('login')).status_code, 200)
+
+        self.client.force_login(admin)
+        admin_dashboard = self.client.get(reverse('game:dashboard'))
+        self.assertEqual(admin_dashboard.status_code, 200)
+        self.assertContains(admin_dashboard, 'Maintenance mode is on')
+        self.client.post(reverse('game:maintenance-toggle'))
+        self.client.force_login(player)
+        self.assertEqual(self.client.get(reverse('learn:paths')).status_code, 200)
 
     def test_dashboard_denies_authenticated_non_staff_users(self):
         user = get_user_model().objects.create_user(
