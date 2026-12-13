@@ -488,7 +488,8 @@ svg {
   gap: var(--space-3);
 }
 
-.team-league-grid.needs-workspace {
+.team-league-grid.needs-workspace,
+.team-league-grid.needs-teams {
   grid-template-columns: minmax(0, 1fr);
 }
 

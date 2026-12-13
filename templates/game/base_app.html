@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
   {% if tour_bootstrap %}{% include 'accounts/tour_styles.html' %}{% endif %}
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=dashboard-maintenance-2">
   {% block head %}{% endblock %}
 </head>
 <body data-idle-timeout-seconds="900">
@@ -127,7 +127,7 @@
     <div class="toast-region" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}?v=dashboard-maintenance-2" defer></script>
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
   {% block scripts %}{% endblock %}
   {% if tour_bootstrap %}<script src="{% static 'vendor/htmx.min.js' %}" defer></script><script src="{% static 'js/htmx-config.js' %}" defer></script><script src="{% static 'js/tour.js' %}" defer></script>{% endif %}

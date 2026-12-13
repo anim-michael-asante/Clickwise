@@ -512,6 +512,15 @@ class DashboardDataTests(TestCase):
             kind=Scenario.Kind.PHISHING,
         )
 
+    def test_workspace_without_teams_has_no_duplicate_empty_league_panel(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('game:dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="team-league-grid needs-teams"')
+        self.assertNotContains(response, 'League table')
+        self.assertContains(response, 'Create a team')
+        self.assertContains(response, 'app.css?v=dashboard-maintenance-2')
+
     def test_dashboard_uses_only_the_admins_workspace_records(self):
         self.client.force_login(self.admin)
 

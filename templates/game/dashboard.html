@@ -106,7 +106,7 @@
       </article>
     </section>
 
-    <div class="team-league-grid{% if organization %} has-workspace{% else %} needs-workspace{% endif %}">
+    <div class="team-league-grid{% if organization and team_rows %} has-teams{% elif organization %} needs-teams{% else %} needs-workspace{% endif %}">
       <section class="panel teams-panel" data-tour="admin-teams" aria-labelledby="teams-heading">
         <div class="panel-heading">
           <div>
@@ -196,7 +196,7 @@
         {% endif %}
       </section>
 
-      {% if organization %}<section class="panel league-panel" aria-labelledby="leaderboard-heading">
+      {% if team_rows %}<section class="panel league-panel" aria-labelledby="leaderboard-heading">
         <div class="panel-heading">
           <div>
             <p class="eyebrow">Participant view</p>
