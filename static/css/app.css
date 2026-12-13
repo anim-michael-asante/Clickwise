@@ -1070,11 +1070,6 @@ svg {
   background: linear-gradient(135deg, var(--color-primary), var(--color-blue-deep));
 }
 
-.stat-card-scenarios {
-  color: var(--color-amethyst);
-  background: linear-gradient(135deg, var(--color-sky), #B8D9E9);
-}
-
 .stat-card-rounds {
   background: linear-gradient(135deg, var(--color-amethyst), #403A75);
 }
@@ -1172,12 +1167,6 @@ svg {
   background: rgb(255 255 255 / 0.38);
   content: "";
   animation: skeleton-pulse 900ms ease-in-out infinite alternate;
-}
-
-.stat-card-scenarios.is-loading .stat-number::before,
-.stat-card-scenarios.is-loading .stat-label::before,
-.stat-card-scenarios.is-loading .stat-footer::before {
-  background: rgb(36 30 78 / 0.18);
 }
 
 .dashboard-row {
@@ -2098,7 +2087,7 @@ select:disabled {
   }
 
   .stat-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .stat-card {

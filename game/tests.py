@@ -527,6 +527,9 @@ class DashboardDataTests(TestCase):
         response = self.client.get(reverse('game:dashboard'))
 
         self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '>Scenarios<')
+        self.assertNotContains(response, '>Campaigns<')
+        self.assertNotContains(response, 'Search scenarios or people')
         stats = response.context['stats']
         self.assertEqual(stats['participants'], 1)
         self.assertEqual(stats['participants_added'], 1)

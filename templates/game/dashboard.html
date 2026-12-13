@@ -67,19 +67,6 @@
         {% endif %}
       </article>
 
-      <article class="stat-card stat-card-scenarios" data-stat-card data-stat-value="{{ stats.scenarios }}" data-zero-label="No scenarios yet">
-        <div class="stat-card-heading">
-          <div>
-            <p class="stat-label">Scenarios</p>
-            <p class="stat-number" data-stat-number>{{ stats.scenarios }}</p>
-          </div>
-          <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
-        </div>
-        <div class="stat-divider"></div>
-        <div class="stat-footer"><span>Phishing</span><strong>{{ stats.phishing_scenarios }}</strong></div>
-        <div class="stat-footer"><span>Legitimate</span><strong>{{ stats.legitimate_scenarios }}</strong></div>
-      </article>
-
       <article class="stat-card stat-card-rounds" data-stat-card data-stat-value="{{ stats.rounds }}" data-zero-label="No rounds played yet">
         <div class="stat-card-heading">
           <div>
