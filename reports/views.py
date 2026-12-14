@@ -1,5 +1,3 @@
-import csv
-import io
 from datetime import timedelta
 from functools import wraps
 
@@ -10,7 +8,6 @@ from django.http import (
     HttpResponseForbidden,
     HttpResponseNotFound,
     JsonResponse,
-    StreamingHttpResponse,
 )
 from django.shortcuts import render
 from django.utils import timezone
@@ -19,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 from game.models import Organization, OrganizationMembership, Team
 
 from .forms import ReportFilterForm
+from .pdf import render_pdf
 from .services import (
     get_accuracy_by_difficulty,
     get_accuracy_trend,
@@ -235,6 +233,7 @@ def _report_context(request, allowed_extra_params=(), include_tables=True):
             ),
         }
     context['leaderboard_sort'] = sort
+    context['recent_activity'] = tables['recent_activity']
     context['leaderboard_sort_links'] = {
         'rank': _query_url(request, 'leaderboard_sort', 'rank'),
         'points': _query_url(
@@ -347,76 +346,117 @@ def points_active(request):
     return _chart_response(request, get_points_active)
 
 
-def _csv_row(values):
-    buffer = io.StringIO(newline='')
-    csv.writer(buffer).writerow(values)
-    return buffer.getvalue().encode('utf-8')
+def _report_pdf_lines(context):
+    organizations = Organization.objects.filter(
+        pk__in=context['organization_ids'],
+    ).order_by('name')
+    organization_names = ', '.join(organizations.values_list('name', flat=True))
+    team = context['form'].cleaned_data.get('team')
+    difficulty = dict(context['form'].fields['difficulty'].choices).get(
+        context['difficulty'],
+    )
+    lines = [
+        ('Clickwise Admin Report', 20, True),
+        (f'Workspace: {organization_names or "No workspace"}', 10, False),
+        (f"Period: {context['date_from']} to {context['date_to']}", 10, False),
+        (
+            f'Filters: {difficulty}; {team.name if team else "All teams"}',
+            10,
+            False,
+        ),
+        (f"Generated: {timezone.localtime():%b %d, %Y %H:%M %Z}", 9, False),
+        ('', 9, False),
+        ('Key performance indicators', 14, True),
+    ]
+    for metric in context['metrics']:
+        lines.append((
+            f"{metric['label']}: {metric['display_value']}{metric['unit']} "
+            f"({metric['change']} vs previous period)",
+            10,
+            False,
+        ))
+
+    lines.extend([('', 9, False), ('Chart summaries', 14, True)])
+    chart_services = (
+        ('Accuracy over time', get_accuracy_trend, {}),
+        ('Attempts per lab', get_attempts_by_lab, {}),
+        ('Most-missed red flags', get_missed_flags, {}),
+        ('Attempt outcomes', get_outcomes, {}),
+        ('Accuracy by difficulty', get_accuracy_by_difficulty, {}),
+        ('Points and active users', get_points_active, {}),
+    )
+    for chart_name, service, options in chart_services:
+        chart_data = service(
+            context['organization_ids'],
+            context['date_from'],
+            context['date_to'],
+            **context['filter_values'],
+            **options,
+        )
+        lines.append((chart_name, 11, True))
+        lines.append((chart_data['summary'], 9, False))
+        for dataset in chart_data['datasets']:
+            for label, value in zip(chart_data['labels'], dataset['data']):
+                if value is not None:
+                    lines.append((
+                        f"{label}: {dataset['label']} {value}",
+                        8,
+                        False,
+                    ))
+
+    lines.extend([('', 9, False), ('Recent learner activity', 14, True)])
+    if context['recent_activity']:
+        for activity in context['recent_activity']:
+            timestamp = timezone.localtime(activity['timestamp']).strftime('%b %d, %Y %H:%M')
+            result = f"; {activity['result']}"
+            if activity['points'] is not None:
+                result += f"; {activity['points']} points"
+            lines.append((
+                f"{timestamp} | {activity['name']} | {activity['action']} "
+                f"| {activity['item_title']}{result}",
+                9,
+                False,
+            ))
+    else:
+        lines.append(('No learner activity in this period.', 9, False))
+
+    lines.extend([('', 9, False), ('Leaderboard', 14, True)])
+    for row in context['leaderboard_page'].paginator.object_list:
+        accuracy = f"{row['accuracy']:.1f}%" if row['accuracy'] is not None else 'No completed labs'
+        lines.append((
+            f"{row['rank']}. {row['name']} | {row['points']} points | "
+            f"{accuracy} | {row['streak']} day streak",
+            9,
+            False,
+        ))
+    if not context['leaderboard_page'].paginator.object_list:
+        lines.append(('No participants match these filters.', 9, False))
+
+    lines.extend([('', 9, False), ('At-risk users', 14, True)])
+    for row in context['at_risk_page'].paginator.object_list:
+        lines.append((
+            f"{row['name']} | {row['accuracy'] if row['accuracy'] is not None else 'No completed labs'} "
+            f"| {', '.join(row['risk_reasons'])}",
+            9,
+            False,
+        ))
+    if not context['at_risk_page'].paginator.object_list:
+        lines.append(('No users currently meet the at-risk criteria.', 9, False))
+    lines.append(('Reminder delivery is not configured; no message was sent.', 8, False))
+    return lines
 
 
 @reports_staff_required
 @require_GET
-def export_csv(request):
+def export_pdf(request):
     context, status = _report_context(request)
     if status != 200:
         return HttpResponse('Invalid report filters.', status=400)
-
-    def rows():
-        yield b'\xef\xbb\xbf'
-        yield _csv_row(['Clickwise Admin Report'])
-        yield _csv_row(['Date range', context['date_from'], context['date_to']])
-        yield _csv_row([])
-        yield _csv_row(['KPI', 'Value'])
-        for metric in context['metrics']:
-            yield _csv_row([
-                metric['label'],
-                f"{metric['display_value']}{metric['unit']}",
-            ])
-        yield _csv_row([])
-        yield _csv_row(['Chart', 'Label', 'Series', 'Value'])
-        chart_services = (
-            ('Accuracy trend', get_accuracy_trend, {}),
-            ('Attempts per lab', get_attempts_by_lab, {}),
-            ('Most-missed red flags', get_missed_flags, {}),
-            ('Outcomes', get_outcomes, {}),
-            ('Accuracy by difficulty', get_accuracy_by_difficulty, {}),
-            ('Points and active users', get_points_active, {}),
-        )
-        for chart_name, service, extras in chart_services:
-            chart_data = service(
-                context['organization_ids'],
-                context['date_from'],
-                context['date_to'],
-                **context['filter_values'],
-                **extras,
-            )
-            for dataset in chart_data['datasets']:
-                for label, value in zip(chart_data['labels'], dataset['data']):
-                    yield _csv_row([chart_name, label, dataset['label'], value])
-        yield _csv_row([])
-        yield _csv_row(['Leaderboard'])
-        yield _csv_row(['Rank', 'User', 'Points', 'Accuracy %', 'Streak', 'Last active'])
-        for row in context['leaderboard_page'].paginator.object_list:
-            yield _csv_row([
-                row['rank'],
-                row['name'],
-                row['points'],
-                row['accuracy'] if row['accuracy'] is not None else '',
-                row['streak'],
-                row['last_active'] or '',
-            ])
-        yield _csv_row([])
-        yield _csv_row(['At-risk users'])
-        yield _csv_row(['User', 'Accuracy %', 'Last active', 'Reason'])
-        for row in context['at_risk_page'].paginator.object_list:
-            yield _csv_row([
-                row['name'],
-                row['accuracy'] if row['accuracy'] is not None else '',
-                row['last_active'] or '',
-                '; '.join(row['risk_reasons']),
-            ])
-
-    response = StreamingHttpResponse(rows(), content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = 'attachment; filename="clickwise-admin-report.csv"'
+    response = HttpResponse(
+        render_pdf(_report_pdf_lines(context)),
+        content_type='application/pdf',
+    )
+    response['Content-Disposition'] = 'attachment; filename="clickwise-admin-report.pdf"'
     return _set_private_response_headers(response)
 
 

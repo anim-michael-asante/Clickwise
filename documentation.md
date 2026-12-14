@@ -35,7 +35,7 @@ configured SMTP backend outside DEBUG.
 - **Current phase:** Reports pass 1 is complete: staff route, tenant-scoped
   aggregation services, cache invalidation, and data-backed KPI filters/cards.
   Reports pass 2 is complete: chart APIs and local Chart.js, leaderboard and
-  at-risk tables, CSV export, and a DEBUG-only demo-data command. The local
+  at-risk tables, PDF export, and a DEBUG-only demo-data command. The local
   database is SQLite; production deployment configuration is still required.
 - **Completed:** Django project scaffold and dependency declaration; this
   product brief and initial design palette; functional sign-up, login, and
@@ -46,7 +46,8 @@ configured SMTP backend outside DEBUG.
   initial Free plan record, database-backed staff dashboard summaries, and a
   resumable, role-aware first-run onboarding tour; Reports app and route,
   tenant-scoped KPI and chart services with five-minute caching/invalidation,
-  HTMX-driven filters/cards/charts, tables, CSV export, and synthetic demo data.
+  HTMX-driven filters/cards/charts, recent activity and learner tables, PDF
+  export, and synthetic demo data.
 - **Not yet implemented:** Campaign lifecycle, scenario authoring, and
   path/module completion tracking.
 
@@ -288,17 +289,18 @@ authentication. Password reset links expire after one hour.
 ## API Routes
 
 - `GET /admin-panel/reports/` renders the staff-only Reports dashboard and its
-  KPI cards, charts, and tables.
+  KPI cards, charts, recent learner activity, and tables.
 - `GET /admin-panel/reports/kpis/` returns the KPI partial for HTMX filter
   changes.
 - `GET /admin-panel/reports/api/accuracy-trend/` returns daily or weekly
-  accuracy series, grouped by difficulty.
+  accuracy series for email labs by difficulty and practice-round answers.
 - `GET /admin-panel/reports/api/attempts-by-lab/`,
   `/api/missed-flags/`, `/api/outcomes/`,
   `/api/accuracy-by-difficulty/`, and `/api/points-active/` return the
   remaining chart datasets.
-- `GET /admin-panel/reports/export.csv` streams the current filtered dashboard
-  data as UTF-8 with a BOM.
+- `GET /admin-panel/reports/export.pdf` downloads a PDF of the current filtered
+  report, including KPI values, chart summaries and data, recent activity,
+  leaderboard, and at-risk users.
 - `POST /admin-panel/reports/reminders/<user_id>/` validates the participant's
   workspace membership, then returns an explicit 503 because reminders are not
   configured; no message is sent.
@@ -367,20 +369,27 @@ authentication. Password reset links expire after one hour.
 
 ### Reports definitions
 
-- Active users are distinct users with a completed lab attempt in the selected
-  period. Labs completed counts completed attempts; accuracy is correct verdicts
-  divided by completed attempts.
-- The project has no separate report-phishing action. As approved, phish-report
-  rate is the share of attempts on phishing labs answered with a phishing
-  verdict. “Random” difficulty means all difficulty levels.
+- Active users are distinct participants who started or completed an Email
+  Safety Lab or practice round in the selected period. Labs completed counts
+  completed Email Safety Labs. Accuracy includes submitted lab and practice
+  answers; weekly points include scored labs and correct practice answers.
+- The project has no separate report-phishing action. Phish-report rate is the
+  share of phishing Email Labs and practice scenarios correctly identified as
+  phishing. Random difficulty means all difficulty levels.
 - Period comparisons use an immediately preceding window of the same inclusive
-  duration. Report dates use the configured local timezone and completion time.
-- In-progress attempts started during the selected period appear as “Skipped”
-  in the outcomes chart; the model has no persisted skipped state.
+  duration. Report dates use the configured local timezone and the relevant
+  start, completion, or answer submission time.
+- Practice-round answers are included in mixed accuracy and activity totals
+  when difficulty is All or Random; practice scenarios do not have difficulty
+  levels. Difficulty-specific charts describe Email Safety Labs.
+- In-progress attempts and practice rounds started during the selected period
+  appear as “In progress” in the outcomes chart. A recent activity table lists
+  lab and practice-round starts, answers, and completions. The models do not
+  persist a skipped state, so unfinished activity is not reported as skipped.
 - Leaderboard points and accuracy use the selected period. Streak is consecutive
-  days with completed lab activity through today, filtered by selected team and
-  difficulty. At-risk users have under 50% period accuracy or no completed or
-  in-progress lab activity in the last 14 days.
+  days with lab or practice activity through today, filtered by selected team
+  and difficulty. At-risk users have under 50% period accuracy or no lab or
+  practice activity in the last 14 days.
 - Chart.js 4.6.3 is served from `static/vendor/` with its MIT license; no CDN is
   used. The chart cards describe their series in text, support reduced motion,
   and are destroyed/recreated after HTMX swaps.
@@ -448,7 +457,8 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 
 ## Known Limitations
 
-- Report charts, leaderboard and at-risk tables, CSV export, demo report data,
+- Report charts, recent activity, leaderboard and at-risk tables, PDF export,
+  demo report data,
   and a Celery reminder task are not implemented. Celery is not configured in
   this repository and was not added. Learning-path progress on the detail page
   is calculated from scored lab attempts and visible path steps; it is not a

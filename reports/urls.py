@@ -17,7 +17,7 @@ urlpatterns = [
         name='accuracy-by-difficulty',
     ),
     path('api/points-active/', views.points_active, name='points-active'),
-    path('export.csv', views.export_csv, name='export-csv'),
+    path('export.pdf', views.export_pdf, name='export-pdf'),
     path(
         'reminders/<int:user_id>/',
         views.send_reminder,

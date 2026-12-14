@@ -7,7 +7,12 @@ from django.db.models import Count, Exists, F, Max, OuterRef, Q, Sum
 from django.db.models.functions import TruncDay, TruncWeek
 from django.utils import timezone
 
-from game.models import OrganizationMembership, TeamMembership
+from game.models import (
+    OrganizationMembership,
+    ScenarioAttempt,
+    TeamMembership,
+    TrainingRound,
+)
 from learn.models import EmailLab, LabAttempt, LabFlagOutcome
 
 
@@ -112,10 +117,68 @@ def _in_progress_attempts(organization_ids, date_from, date_to, difficulty, team
     )
 
 
+def _practice_answers_in_scope(organization_ids, difficulty, team_id):
+    if difficulty not in {'all', 'random'}:
+        return ScenarioAttempt.objects.none()
+    attempts = ScenarioAttempt.objects.filter(
+        is_legacy_duplicate=False,
+        training_round__membership__organization_id__in=organization_ids,
+        training_round__membership__role=OrganizationMembership.Role.PARTICIPANT,
+        training_round__membership__is_active=True,
+    )
+    if team_id is not None:
+        attempts = attempts.filter(
+            training_round__membership__team_assignments__team_id=team_id,
+        )
+    return attempts
+
+
+def _practice_answers_for_period(
+    organization_ids,
+    date_from,
+    date_to,
+    difficulty,
+    team_id,
+):
+    start_at, end_at = _date_bounds(date_from, date_to)
+    return _practice_answers_in_scope(
+        organization_ids,
+        difficulty,
+        team_id,
+    ).filter(submitted_at__gte=start_at, submitted_at__lt=end_at)
+
+
+def _practice_rounds_in_scope(organization_ids, difficulty, team_id):
+    if difficulty not in {'all', 'random'}:
+        return TrainingRound.objects.none()
+    rounds = TrainingRound.objects.filter(
+        membership__organization_id__in=organization_ids,
+        membership__role=OrganizationMembership.Role.PARTICIPANT,
+        membership__is_active=True,
+    )
+    if team_id is not None:
+        rounds = rounds.filter(membership__team_assignments__team_id=team_id)
+    return rounds
+
+
+def _practice_rounds_started_in_period(
+    organization_ids,
+    date_from,
+    date_to,
+    difficulty,
+    team_id,
+):
+    start_at, end_at = _date_bounds(date_from, date_to)
+    return _practice_rounds_in_scope(
+        organization_ids,
+        difficulty,
+        team_id,
+    ).filter(started_at__gte=start_at, started_at__lt=end_at)
+
+
 def _aggregate_attempts(attempts):
     return attempts.aggregate(
         attempts=Count('pk'),
-        active_users=Count('user_id', distinct=True),
         correct=Count('pk', filter=Q(verdict=F('lab__correct_verdict'))),
         phishing_attempts=Count('pk', filter=Q(lab__is_phishing=True)),
         phishing_correct=Count(
@@ -173,7 +236,6 @@ def _daily_metrics(attempts):
         .values('day')
         .annotate(
             attempts=Count('pk'),
-            active_users=Count('user_id', distinct=True),
             correct=Count('pk', filter=Q(verdict=F('lab__correct_verdict'))),
             phishing_attempts=Count('pk', filter=Q(lab__is_phishing=True)),
             phishing_correct=Count(
@@ -185,8 +247,85 @@ def _daily_metrics(attempts):
     )
 
 
+def _daily_active_users(
+    completed_attempts,
+    in_progress_attempts,
+    practice_answers,
+    practice_rounds,
+):
+    users_by_day = {}
+    activity_sets = (
+        (
+            completed_attempts.annotate(
+                day=TruncDay('completed_at', tzinfo=timezone.get_current_timezone()),
+            ).values_list('day', 'user_id').distinct()
+        ),
+        (
+            in_progress_attempts.annotate(
+                day=TruncDay('started_at', tzinfo=timezone.get_current_timezone()),
+            ).values_list('day', 'user_id').distinct()
+        ),
+        (
+            practice_answers.annotate(
+                day=TruncDay('submitted_at', tzinfo=timezone.get_current_timezone()),
+            ).values_list('day', 'user_id').distinct()
+        ),
+        (
+            practice_rounds.annotate(
+                day=TruncDay('started_at', tzinfo=timezone.get_current_timezone()),
+            ).values_list('day', 'membership__user_id').distinct()
+        ),
+    )
+    for activity_set in activity_sets:
+        for day, user_id in activity_set:
+            users_by_day.setdefault(day.date(), set()).add(user_id)
+    return {day: len(user_ids) for day, user_ids in users_by_day.items()}
+
+
+def _active_user_ids(
+    completed_attempts,
+    in_progress_attempts,
+    practice_answers,
+    practice_rounds,
+):
+    completed_users = set(
+        completed_attempts.values_list('user_id', flat=True).distinct(),
+    )
+    in_progress_users = set(
+        in_progress_attempts.values_list('user_id', flat=True).distinct(),
+    )
+    practice_users = set(
+        practice_answers.values_list('user_id', flat=True).distinct(),
+    )
+    round_users = set(
+        practice_rounds.values_list('membership__user_id', flat=True).distinct(),
+    )
+    return completed_users | in_progress_users | practice_users | round_users
+
+
+def _aggregate_practice_answers(attempts):
+    return attempts.aggregate(
+        attempts=Count('pk'),
+        correct=Count('pk', filter=Q(answer=F('scenario__kind'))),
+        phishing_attempts=Count('pk', filter=Q(scenario__kind='phishing')),
+        phishing_correct=Count(
+            'pk',
+            filter=Q(scenario__kind='phishing', answer='phishing'),
+        ),
+    )
+
+
 def _build_kpis(organization_ids, date_from, date_to, difficulty, team_id):
     current_attempts = _attempts_for_period(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    current_in_progress = _in_progress_attempts(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    current_practice_answers = _practice_answers_for_period(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    current_practice_rounds = _practice_rounds_started_in_period(
         organization_ids, date_from, date_to, difficulty, team_id,
     )
     period_days = (date_to - date_from).days + 1
@@ -195,49 +334,128 @@ def _build_kpis(organization_ids, date_from, date_to, difficulty, team_id):
     previous_attempts = _attempts_for_period(
         organization_ids, previous_from, previous_to, difficulty, team_id,
     )
+    previous_in_progress = _in_progress_attempts(
+        organization_ids, previous_from, previous_to, difficulty, team_id,
+    )
+    previous_practice_answers = _practice_answers_for_period(
+        organization_ids, previous_from, previous_to, difficulty, team_id,
+    )
+    previous_practice_rounds = _practice_rounds_started_in_period(
+        organization_ids, previous_from, previous_to, difficulty, team_id,
+    )
     current = _aggregate_attempts(current_attempts)
     previous = _aggregate_attempts(previous_attempts)
+    current_practice = _aggregate_practice_answers(current_practice_answers)
+    previous_practice = _aggregate_practice_answers(previous_practice_answers)
 
     daily = _daily_metrics(current_attempts)
+    active_users_by_day = _daily_active_users(
+        current_attempts,
+        current_in_progress,
+        current_practice_answers,
+        current_practice_rounds,
+    )
+    daily_by_date = {
+        row['day'].date(): {
+            'attempts': row['attempts'],
+            'correct': row['correct'],
+            'phishing_attempts': row['phishing_attempts'],
+            'phishing_correct': row['phishing_correct'],
+        }
+        for row in daily
+    }
+    practice_daily = (
+        current_practice_answers.annotate(
+            day=TruncDay('submitted_at', tzinfo=timezone.get_current_timezone()),
+        )
+        .values('day')
+        .annotate(
+            attempts=Count('pk'),
+            correct=Count('pk', filter=Q(answer=F('scenario__kind'))),
+            phishing_attempts=Count('pk', filter=Q(scenario__kind='phishing')),
+            phishing_correct=Count(
+                'pk',
+                filter=Q(scenario__kind='phishing', answer='phishing'),
+            ),
+        )
+    )
+    for row in practice_daily:
+        day = row['day'].date()
+        counts = daily_by_date.setdefault(day, {
+            'attempts': 0,
+            'correct': 0,
+            'phishing_attempts': 0,
+            'phishing_correct': 0,
+        })
+        for key in counts:
+            counts[key] += row[key]
+    ordered_daily = [daily_by_date[day] for day in sorted(daily_by_date)]
     sparkline_series = {
-        'active_users': [row['active_users'] for row in daily],
+        'active_users': [
+            active_users_by_day[day]
+            for day in sorted(active_users_by_day)
+        ],
         'labs_completed': [row['attempts'] for row in daily],
         'accuracy': [
             _percentage(row['correct'], row['attempts'])
-            for row in daily
+            for row in ordered_daily
         ],
         'phish_report_rate': [
             _percentage(row['phishing_correct'], row['phishing_attempts'])
-            for row in daily
+            for row in ordered_daily
         ],
     }
 
     current_values = {
-        'active_users': current['active_users'],
+        'active_users': len(_active_user_ids(
+            current_attempts,
+            current_in_progress,
+            current_practice_answers,
+            current_practice_rounds,
+        )),
         'labs_completed': current['attempts'],
-        'accuracy': _percentage(current['correct'], current['attempts']),
+        'accuracy': _percentage(
+            current['correct'] + current_practice['correct'],
+            current['attempts'] + current_practice['attempts'],
+        ),
         'phish_report_rate': _percentage(
-            current['phishing_correct'],
-            current['phishing_attempts'],
+            current['phishing_correct'] + current_practice['phishing_correct'],
+            current['phishing_attempts'] + current_practice['phishing_attempts'],
         ),
     }
     previous_values = {
-        'active_users': previous['active_users'],
+        'active_users': len(_active_user_ids(
+            previous_attempts,
+            previous_in_progress,
+            previous_practice_answers,
+            previous_practice_rounds,
+        )),
         'labs_completed': previous['attempts'],
-        'accuracy': _percentage(previous['correct'], previous['attempts']),
+        'accuracy': _percentage(
+            previous['correct'] + previous_practice['correct'],
+            previous['attempts'] + previous_practice['attempts'],
+        ),
         'phish_report_rate': _percentage(
-            previous['phishing_correct'],
-            previous['phishing_attempts'],
+            previous['phishing_correct'] + previous_practice['phishing_correct'],
+            previous['phishing_attempts'] + previous_practice['phishing_attempts'],
         ),
     }
     labels = {
-        'active_users': ('Total active users', '', 'Distinct users with a completed lab'),
+        'active_users': (
+            'Total active users',
+            '',
+            'Distinct users active in a lab or practice round',
+        ),
         'labs_completed': ('Labs completed', '', 'Completed lab attempts'),
-        'accuracy': ('Average accuracy', '%', 'Correct verdicts divided by completed attempts'),
+        'accuracy': (
+            'Average accuracy',
+            '%',
+            'Correct classifications divided by submitted answers',
+        ),
         'phish_report_rate': (
             'Phish-report rate',
             '%',
-            'Correct phishing verdicts divided by attempts on phishing labs',
+            'Phishing items correctly identified across labs and practice rounds',
         ),
     }
     metrics = []
@@ -257,11 +475,16 @@ def _build_kpis(organization_ids, date_from, date_to, difficulty, team_id):
             'change': change,
             'direction': direction,
             'sparkline_points': _sparkline_points(sparkline_series[key]),
-            'sparkline_label': f'Illustrative trend for {label.lower()}',
+            'sparkline_label': f'Daily trend for {label.lower()}',
         })
     return {
         'metrics': metrics,
-        'has_attempts': current['attempts'] > 0,
+        'has_attempts': (
+            current['attempts'] > 0
+            or current_in_progress.exists()
+            or current_practice_answers.exists()
+            or current_practice_rounds.exists()
+        ),
     }
 
 
@@ -338,7 +561,7 @@ def _chart_payload(labels, datasets, has_data, summary):
         'labels': labels,
         'datasets': datasets,
         'has_data': has_data,
-        'summary': summary if has_data else 'No attempts in this period yet.',
+        'summary': summary if has_data else 'No completed lab activity in this period yet.',
     }
 
 
@@ -355,6 +578,7 @@ def get_accuracy_trend(
     organization_ids = _normalize_organization_ids(organization_ids)
 
     def build():
+        include_practice_rounds = difficulty in ('all', 'random')
         truncation = TruncDay if granularity == 'daily' else TruncWeek
         rows = list(
             _attempts_for_period(
@@ -379,35 +603,77 @@ def get_accuracy_trend(
             )
             for row in rows
         }
+        practice_rows = list(
+            _practice_answers_for_period(
+                organization_ids,
+                date_from,
+                date_to,
+                difficulty,
+                team_id,
+            )
+            .annotate(period=truncation(
+                'submitted_at',
+                tzinfo=timezone.get_current_timezone(),
+            ))
+            .values('period')
+            .annotate(
+                total=Count('pk'),
+                correct=Count('pk', filter=Q(answer=F('scenario__kind'))),
+            )
+            .order_by('period')
+        )
+        practice_values = {
+            _period_label(row['period']): _percentage(row['correct'], row['total'])
+            for row in practice_rows
+        }
         totals = {
-            difficulty: {
+            lab_difficulty: {
                 'correct': sum(
                     row['correct'] for row in rows
-                    if row['lab__difficulty'] == difficulty
+                    if row['lab__difficulty'] == lab_difficulty
                 ),
                 'total': sum(
                     row['total'] for row in rows
-                    if row['lab__difficulty'] == difficulty
+                    if row['lab__difficulty'] == lab_difficulty
                 ),
             }
-            for difficulty, _ in EmailLab.Difficulty.choices
+            for lab_difficulty, _ in EmailLab.Difficulty.choices
         }
         datasets = [
             {
                 'label': label,
-                'data': [values.get((period, difficulty)) for period in periods],
+                'data': [values.get((period, lab_difficulty)) for period in periods],
             }
-            for difficulty, label in EmailLab.Difficulty.choices
+            for lab_difficulty, label in EmailLab.Difficulty.choices
         ]
+        if include_practice_rounds:
+            datasets.append({
+                'label': 'Practice rounds',
+                'data': [practice_values.get(period) for period in periods],
+            })
         summary_parts = [
-            f'{label} {_percentage(totals[difficulty]["correct"], totals[difficulty]["total"]):g}%'
-            for difficulty, label in EmailLab.Difficulty.choices
-            if totals[difficulty]['total']
+            f'{label} {_percentage(totals[lab_difficulty]["correct"], totals[lab_difficulty]["total"]):g}%'
+            for lab_difficulty, label in EmailLab.Difficulty.choices
+            if totals[lab_difficulty]['total']
         ]
+        practice_totals = _aggregate_practice_answers(
+            _practice_answers_for_period(
+                organization_ids,
+                date_from,
+                date_to,
+                difficulty,
+                team_id,
+            ),
+        )
+        if practice_totals['attempts']:
+            summary_parts.append(
+                'Practice rounds '
+                f'{_percentage(practice_totals["correct"], practice_totals["attempts"]):g}%'
+            )
         return _chart_payload(
             periods,
             datasets,
-            bool(rows),
+            bool(rows or practice_rows),
             f'Accuracy by difficulty: {", ".join(summary_parts)}.',
         )
 
@@ -495,16 +761,26 @@ def get_outcomes(organization_ids, date_from, date_to, difficulty='all', team_id
             organization_ids, date_from, date_to, difficulty, team_id,
         )
         totals = _aggregate_attempts(attempts)
-        skipped = _in_progress_attempts(
+        practice = _aggregate_practice_answers(_practice_answers_for_period(
             organization_ids, date_from, date_to, difficulty, team_id,
-        ).count()
-        incorrect = totals['attempts'] - totals['correct']
-        values = [totals['correct'], incorrect, skipped]
+        ))
+        in_progress = _in_progress_attempts(
+            organization_ids, date_from, date_to, difficulty, team_id,
+        ).count() + _practice_rounds_started_in_period(
+            organization_ids, date_from, date_to, difficulty, team_id,
+        ).filter(status=TrainingRound.Status.IN_PROGRESS).count()
+        correct = totals['correct'] + practice['correct']
+        incorrect = (
+            totals['attempts'] - totals['correct']
+            + practice['attempts'] - practice['correct']
+        )
+        values = [correct, incorrect, in_progress]
         return _chart_payload(
-            ['Correct', 'Incorrect', 'Skipped'],
+            ['Correct', 'Incorrect', 'In progress'],
             [{'label': 'Outcomes', 'data': values}],
             any(values),
-            f'Outcomes: {values[0]} correct, {values[1]} incorrect, {values[2]} skipped.',
+            f'Outcomes: {values[0]} correct answers, {values[1]} incorrect answers, '
+            f'{values[2]} in-progress sessions.',
         )
 
     return _cached_report_data(
@@ -550,31 +826,84 @@ def get_points_active(organization_ids, date_from, date_to, difficulty='all', te
     organization_ids = _normalize_organization_ids(organization_ids)
 
     def build():
-        rows = list(
-            _attempts_for_period(
-                organization_ids, date_from, date_to, difficulty, team_id,
-            )
-            .annotate(week=TruncWeek(
+        completed = _attempts_for_period(
+            organization_ids, date_from, date_to, difficulty, team_id,
+        )
+        in_progress = _in_progress_attempts(
+            organization_ids, date_from, date_to, difficulty, team_id,
+        )
+        points_by_week = {
+            _period_label(row['week']): row['points'] or 0
+            for row in completed.annotate(week=TruncWeek(
                 'completed_at',
                 tzinfo=timezone.get_current_timezone(),
             ))
             .values('week')
-            .annotate(
-                points=Sum('score', filter=Q(is_scored=True)),
-                active_users=Count('user_id', distinct=True),
-            )
+            .annotate(points=Sum('score', filter=Q(is_scored=True)))
             .order_by('week')
+        }
+        practice_points = (
+            _practice_answers_for_period(
+                organization_ids, date_from, date_to, difficulty, team_id,
+            )
+            .annotate(week=TruncWeek(
+                'submitted_at',
+                tzinfo=timezone.get_current_timezone(),
+            ))
+            .values('week')
+            .annotate(points=Count(
+                'pk',
+                filter=Q(answer=F('scenario__kind')),
+            ))
         )
-        labels = [_period_label(row['week']) for row in rows]
-        points = [row['points'] or 0 for row in rows]
-        users = [row['active_users'] for row in rows]
+        for row in practice_points:
+            label = _period_label(row['week'])
+            points_by_week[label] = points_by_week.get(label, 0) + row['points']
+        users_by_week = {}
+        activity_sets = (
+            (
+                completed.annotate(week=TruncWeek(
+                    'completed_at',
+                    tzinfo=timezone.get_current_timezone(),
+                )).values_list('week', 'user_id').distinct()
+            ),
+            (
+                in_progress.annotate(week=TruncWeek(
+                    'started_at',
+                    tzinfo=timezone.get_current_timezone(),
+                )).values_list('week', 'user_id').distinct()
+            ),
+            (
+                _practice_answers_for_period(
+                    organization_ids, date_from, date_to, difficulty, team_id,
+                ).annotate(week=TruncWeek(
+                    'submitted_at',
+                    tzinfo=timezone.get_current_timezone(),
+                )).values_list('week', 'user_id').distinct()
+            ),
+            (
+                _practice_rounds_started_in_period(
+                    organization_ids, date_from, date_to, difficulty, team_id,
+                ).annotate(week=TruncWeek(
+                    'started_at',
+                    tzinfo=timezone.get_current_timezone(),
+                )).values_list('week', 'membership__user_id').distinct()
+            ),
+        )
+        for activity_set in activity_sets:
+            for week, user_id in activity_set:
+                users_by_week.setdefault(_period_label(week), set()).add(user_id)
+
+        labels = sorted(set(points_by_week) | set(users_by_week))
+        points = [points_by_week.get(label, 0) for label in labels]
+        users = [len(users_by_week.get(label, set())) for label in labels]
         return _chart_payload(
             labels,
             [
                 {'label': 'Points earned', 'data': points},
                 {'label': 'Active users', 'data': users},
             ],
-            bool(rows),
+            bool(labels),
             f'Weekly totals: {sum(points)} points earned across {max(users, default=0)} active users at peak.',
         )
 
@@ -592,6 +921,114 @@ def _display_name(user):
         user.last_name,
     )
     return ' '.join(part.strip() for part in parts if part and part.strip()) or user.get_username()
+
+
+def get_recent_activity(
+    organization_ids,
+    date_from,
+    date_to,
+    difficulty='all',
+    team_id=None,
+    user_ids=None,
+):
+    organization_ids = _normalize_organization_ids(organization_ids)
+    completed = _attempts_for_period(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    in_progress = _in_progress_attempts(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    if user_ids is not None:
+        completed = completed.filter(user_id__in=user_ids)
+        in_progress = in_progress.filter(user_id__in=user_ids)
+    practice_answers = _practice_answers_for_period(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    )
+    practice_rounds = _practice_rounds_in_scope(
+        organization_ids, difficulty, team_id,
+    )
+    if user_ids is not None:
+        practice_answers = practice_answers.filter(user_id__in=user_ids)
+        practice_rounds = practice_rounds.filter(membership__user_id__in=user_ids)
+    start_at, end_at = _date_bounds(date_from, date_to)
+
+    activity = []
+    for attempt in completed.select_related(
+        'user__profile', 'lab',
+    ).order_by('-completed_at', '-pk')[:25]:
+        correct = attempt.verdict == attempt.lab.correct_verdict
+        activity.append({
+            'user_id': attempt.user_id,
+            'name': _display_name(attempt.user),
+            'item_title': attempt.lab.title,
+            'action': 'Completed lab',
+            'result': 'Correct' if correct else 'Incorrect',
+            'points': attempt.score if attempt.is_scored else None,
+            'timestamp': attempt.completed_at,
+        })
+    for attempt in in_progress.select_related(
+        'user__profile', 'lab',
+    ).order_by('-started_at', '-pk')[:25]:
+        activity.append({
+            'user_id': attempt.user_id,
+            'name': _display_name(attempt.user),
+            'item_title': attempt.lab.title,
+            'action': 'Started lab',
+            'result': 'In progress',
+            'points': None,
+            'timestamp': attempt.started_at,
+        })
+    for attempt in practice_answers.select_related(
+        'user__profile', 'scenario',
+    ).order_by('-submitted_at', '-pk')[:25]:
+        correct = attempt.answer == attempt.scenario.kind
+        activity.append({
+            'user_id': attempt.user_id,
+            'name': _display_name(attempt.user),
+            'item_title': attempt.scenario.title,
+            'action': 'Answered practice scenario',
+            'result': 'Correct' if correct else 'Incorrect',
+            'points': 1 if correct else 0,
+            'timestamp': attempt.submitted_at,
+        })
+    for training_round in practice_rounds.filter(
+        started_at__gte=start_at,
+        started_at__lt=end_at,
+    ).select_related(
+        'membership__user__profile',
+    ).order_by('-started_at', '-pk')[:25]:
+        activity.append({
+            'user_id': training_round.membership.user_id,
+            'name': _display_name(training_round.membership.user),
+            'item_title': f'Round {training_round.round_number}',
+            'action': 'Started practice round',
+            'result': 'In progress',
+            'points': None,
+            'timestamp': training_round.started_at,
+        })
+    for training_round in practice_rounds.filter(
+        status=TrainingRound.Status.COMPLETED,
+        completed_at__gte=start_at,
+        completed_at__lt=end_at,
+    ).annotate(
+        answer_count=Count('attempts'),
+    ).select_related(
+        'membership__user__profile',
+    ).order_by('-completed_at', '-pk')[:25]:
+        activity.append({
+            'user_id': training_round.membership.user_id,
+            'name': _display_name(training_round.membership.user),
+            'item_title': f'Round {training_round.round_number}',
+            'action': 'Completed practice round',
+            'result': f'{training_round.answer_count} answers submitted',
+            'points': None,
+            'timestamp': training_round.completed_at,
+        })
+    return sorted(
+        activity,
+        key=lambda row: (row['timestamp'], row['user_id']),
+        reverse=True,
+    )[:25]
 
 
 def get_report_tables(
@@ -616,7 +1053,7 @@ def get_report_tables(
     )
     user_ids = [membership.user_id for membership in members]
     if not user_ids:
-        return {'leaderboard': [], 'at_risk': []}
+        return {'leaderboard': [], 'at_risk': [], 'recent_activity': []}
 
     period_stats = {
         row['user_id']: row
@@ -631,6 +1068,28 @@ def get_report_tables(
             points=Sum('score', filter=Q(is_scored=True)),
         )
     }
+    practice_period_stats = _practice_answers_for_period(
+        organization_ids, date_from, date_to, difficulty, team_id,
+    ).filter(
+        user_id__in=user_ids,
+    ).values('user_id').annotate(
+        attempts=Count('pk'),
+        correct=Count('pk', filter=Q(answer=F('scenario__kind'))),
+        points=Count(
+            'scenario_id',
+            filter=Q(answer=F('scenario__kind')),
+            distinct=True,
+        ),
+    )
+    for row in practice_period_stats:
+        stats = period_stats.setdefault(row['user_id'], {
+            'attempts': 0,
+            'correct': 0,
+            'points': 0,
+        })
+        stats['attempts'] += row['attempts']
+        stats['correct'] += row['correct']
+        stats['points'] = (stats['points'] or 0) + row['points']
 
     all_attempts = _completed_attempts(
         organization_ids, difficulty, team_id,
@@ -653,6 +1112,34 @@ def get_report_tables(
             or started_at > last_active_by_user[user_id]
         ):
             last_active_by_user[user_id] = started_at
+    practice_answers = _practice_answers_in_scope(
+        organization_ids, difficulty, team_id,
+    ).filter(user_id__in=user_ids)
+    practice_activity = (
+        practice_answers.values('user_id')
+        .annotate(last_active=Max('submitted_at'))
+        .values_list('user_id', 'last_active')
+    )
+    for user_id, submitted_at in practice_activity:
+        if submitted_at and (
+            user_id not in last_active_by_user
+            or submitted_at > last_active_by_user[user_id]
+        ):
+            last_active_by_user[user_id] = submitted_at
+    practice_rounds = _practice_rounds_in_scope(
+        organization_ids, difficulty, team_id,
+    ).filter(membership__user_id__in=user_ids)
+    practice_round_activity = (
+        practice_rounds.values('membership__user_id')
+        .annotate(last_started=Max('started_at'))
+        .values_list('membership__user_id', 'last_started')
+    )
+    for user_id, started_at in practice_round_activity:
+        if started_at and (
+            user_id not in last_active_by_user
+            or started_at > last_active_by_user[user_id]
+        ):
+            last_active_by_user[user_id] = started_at
     active_days_by_user = {}
     for row in (
         all_attempts
@@ -661,6 +1148,28 @@ def get_report_tables(
         .distinct()
     ):
         active_days_by_user.setdefault(row['user_id'], set()).add(row['day'].date())
+    for row in (
+        _in_progress_in_scope(organization_ids, difficulty, team_id)
+        .filter(user_id__in=user_ids)
+        .annotate(day=TruncDay('started_at', tzinfo=timezone.get_current_timezone()))
+        .values('user_id', 'day')
+        .distinct()
+    ):
+        active_days_by_user.setdefault(row['user_id'], set()).add(row['day'].date())
+    for row in (
+        practice_answers
+        .annotate(day=TruncDay('submitted_at', tzinfo=timezone.get_current_timezone()))
+        .values('user_id', 'day')
+        .distinct()
+    ):
+        active_days_by_user.setdefault(row['user_id'], set()).add(row['day'].date())
+    for row in (
+        practice_rounds
+        .annotate(day=TruncDay('started_at', tzinfo=timezone.get_current_timezone()))
+        .values('membership__user_id', 'day')
+        .distinct()
+    ):
+        active_days_by_user.setdefault(row['membership__user_id'], set()).add(row['day'].date())
 
     today = timezone.localdate()
     inactive_before = timezone.now() - timedelta(days=14)
@@ -711,4 +1220,15 @@ def get_report_tables(
             row['accuracy'] if row['accuracy'] is not None else -1,
         ),
     )
-    return {'leaderboard': leaderboard, 'at_risk': at_risk}
+    return {
+        'leaderboard': leaderboard,
+        'at_risk': at_risk,
+        'recent_activity': get_recent_activity(
+            organization_ids,
+            date_from,
+            date_to,
+            difficulty,
+            team_id,
+            user_ids=user_ids,
+        ),
+    }

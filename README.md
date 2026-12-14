@@ -20,7 +20,7 @@ learning content.
 - Workspace-scoped participant and team management, weekly and all-time league
   tables, and a staff dashboard.
 - Tenant-scoped admin reports with KPI cards, local Chart.js visualizations,
-  leaderboards, at-risk summaries, and CSV export.
+  recent learner actions, leaderboards, at-risk summaries, and PDF export.
 - Responsive participant and staff interfaces with Django templates and HTMX.
 
 ## Requirements

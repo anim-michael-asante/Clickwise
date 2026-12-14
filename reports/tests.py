@@ -13,8 +13,12 @@ from game.models import (
     Organization,
     OrganizationMembership,
     Plan,
+    Scenario,
+    ScenarioAttempt,
+    ScenarioCategory,
     Team,
     TeamMembership,
+    TrainingRound,
 )
 from learn.models import EmailLab, EmailLabRedFlag, LabAttempt, LabFlagOutcome
 
@@ -99,6 +103,40 @@ class ReportsTestDataMixin:
             completed_at=completed_at or timezone.now(),
             score=5,
             is_scored=is_scored,
+        )
+
+    def create_practice_answer(
+        self,
+        user=None,
+        membership=None,
+        organization=None,
+        answer=Scenario.Kind.PHISHING,
+        title='Practice round scenario',
+    ):
+        organization = organization or self.organization
+        membership = membership or self.participant_membership
+        user = user or membership.user
+        category, _ = ScenarioCategory.objects.get_or_create(
+            organization=organization,
+            name='Report practice',
+        )
+        scenario = Scenario.objects.create(
+            organization=organization,
+            category=category,
+            title=title,
+            kind=Scenario.Kind.PHISHING,
+            status=Scenario.Status.LIVE,
+        )
+        training_round = TrainingRound.objects.create(
+            membership=membership,
+            round_number=1,
+        )
+        return ScenarioAttempt.objects.create(
+            training_round=training_round,
+            user=user,
+            scenario=scenario,
+            answer=answer,
+            response_time_ms=1200,
         )
 
     def metrics_by_key(self, organization_ids, date_from, date_to, **filters):
@@ -207,6 +245,49 @@ class ReportsServiceTests(ReportsTestDataMixin, TestCase):
         self.assertEqual(metrics['accuracy']['display_value'], '—')
         self.assertEqual(metrics['phish_report_rate']['display_value'], '—')
 
+    def test_started_lab_counts_as_active_user_without_counting_as_completed(self):
+        lab = self.create_lab('started-only')
+        LabAttempt.objects.create(
+            user=self.participant,
+            lab=lab,
+            organization=self.organization,
+            status=LabAttempt.Status.IN_PROGRESS,
+            started_at=timezone.now(),
+        )
+
+        metrics, result = self.metrics_by_key(
+            [self.organization.pk],
+            self.today - timedelta(days=6),
+            self.today,
+        )
+
+        self.assertTrue(result['has_attempts'])
+        self.assertEqual(metrics['active_users']['display_value'], '1')
+        self.assertEqual(metrics['labs_completed']['display_value'], '0')
+
+    def test_practice_round_answers_count_as_real_user_activity(self):
+        self.create_practice_answer()
+
+        result = get_kpi_metrics(
+            [self.organization.pk],
+            self.today - timedelta(days=6),
+            self.today,
+        )
+        metrics = {metric['key']: metric for metric in result['metrics']}
+        tables = get_report_tables(
+            [self.organization.pk],
+            self.today - timedelta(days=6),
+            self.today,
+        )
+
+        self.assertTrue(result['has_attempts'])
+        self.assertEqual(metrics['active_users']['display_value'], '1')
+        self.assertEqual(metrics['labs_completed']['display_value'], '0')
+        self.assertEqual(metrics['accuracy']['display_value'], '100.0')
+        self.assertEqual(tables['leaderboard'][0]['points'], 1)
+        self.assertEqual(tables['leaderboard'][0]['accuracy'], 100.0)
+        self.assertEqual(tables['recent_activity'][0]['action'], 'Answered practice scenario')
+
     def test_change_compares_the_same_length_previous_period(self):
         self.create_attempt(
             self.participant,
@@ -247,6 +328,18 @@ class ReportsServiceTests(ReportsTestDataMixin, TestCase):
 
         metrics, _ = self.metrics_by_key([self.organization.pk], date_from, date_to)
         self.assertEqual(metrics['labs_completed']['display_value'], '1')
+
+    def test_saving_a_practice_answer_invalidates_cached_kpis_after_commit(self):
+        date_from = self.today - timedelta(days=6)
+        date_to = self.today
+        metrics, _ = self.metrics_by_key([self.organization.pk], date_from, date_to)
+        self.assertEqual(metrics['active_users']['display_value'], '0')
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.create_practice_answer()
+
+        metrics, _ = self.metrics_by_key([self.organization.pk], date_from, date_to)
+        self.assertEqual(metrics['active_users']['display_value'], '1')
 
 
 class ReportsViewTests(ReportsTestDataMixin, TestCase):
@@ -371,7 +464,7 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'No attempts in this period yet.')
+        self.assertContains(response, 'No learner activity in this period yet.')
 
     def test_anonymous_report_access_is_forbidden(self):
         response = self.client.get(reverse('reports:index'))
@@ -400,17 +493,45 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
 
         self.assertEqual(response.status_code, 400)
 
-    def test_csv_export_is_streamed_with_utf8_bom_and_tenant_scope(self):
+    def test_pdf_export_contains_filtered_report_and_is_tenant_scoped(self):
+        self.create_practice_answer(title='PDF practice action')
         self.client.force_login(self.admin)
 
-        response = self.client.get(reverse('reports:export-csv'))
-        content = b''.join(response.streaming_content)
+        response = self.client.get(reverse('reports:export-pdf'))
+        content = response.content
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.streaming)
-        self.assertTrue(content.startswith(b'\xef\xbb\xbf'))
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('clickwise-admin-report.pdf', response['Content-Disposition'])
+        self.assertTrue(content.startswith(b'%PDF-1.4'))
+        self.assertTrue(content.endswith(b'%%EOF\n'))
         self.assertIn(b'North Lab', content)
+        self.assertIn(b'PDF practice action', content)
+        self.assertIn(b'Answered practice scenario', content)
         self.assertNotIn(b'south_learner', content)
+
+    def test_reports_show_started_and_completed_participant_activity(self):
+        in_progress_lab = self.create_lab('recently-started')
+        LabAttempt.objects.create(
+            user=self.participant,
+            lab=in_progress_lab,
+            organization=self.organization,
+            status=LabAttempt.Status.IN_PROGRESS,
+            started_at=timezone.now(),
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse('reports:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Recent learner activity')
+        self.assertContains(response, 'Started lab')
+        self.assertContains(response, 'Recently Started')
+        self.assertContains(response, 'Completed lab')
+        self.create_practice_answer(title='Practice activity')
+        response = self.client.get(reverse('reports:index'))
+        self.assertContains(response, 'Answered practice scenario')
+        self.assertContains(response, 'Practice activity')
 
     def test_reminder_action_explains_delivery_is_not_configured(self):
         self.client.force_login(self.admin)
@@ -491,6 +612,7 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         self.organization_ids = [self.organization.pk]
 
     def test_accuracy_trend_groups_by_difficulty_and_interval(self):
+        self.create_practice_answer()
         daily = get_accuracy_trend(
             self.organization_ids,
             self.date_from,
@@ -508,6 +630,8 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         datasets = {dataset['label']: dataset['data'] for dataset in daily['datasets']}
         self.assertEqual(datasets['Easy'][today_index], 50.0)
         self.assertEqual(datasets['Hard'][today_index], 0.0)
+        self.assertIn('Practice rounds', datasets)
+        self.assertEqual(datasets['Practice rounds'][today_index], 100.0)
         week_start = self.date_from - timedelta(days=self.date_from.weekday())
         expected_week_starts = []
         while week_start <= self.date_to:
@@ -539,15 +663,16 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         self.assertEqual(data['labels'], ['Misspelled domain'])
         self.assertEqual(data['datasets'][0]['data'], [1])
 
-    def test_outcomes_include_in_progress_attempts_as_skipped(self):
+    def test_outcomes_identify_in_progress_attempts_without_calling_them_skipped(self):
+        self.create_practice_answer(answer=ScenarioAttempt.Answer.LEGITIMATE)
         data = get_outcomes(
             self.organization_ids,
             self.date_from,
             self.date_to,
         )
 
-        self.assertEqual(data['labels'], ['Correct', 'Incorrect', 'Skipped'])
-        self.assertEqual(data['datasets'][0]['data'], [1, 2, 1])
+        self.assertEqual(data['labels'], ['Correct', 'Incorrect', 'In progress'])
+        self.assertEqual(data['datasets'][0]['data'], [1, 3, 2])
 
     def test_accuracy_by_difficulty_returns_percentages(self):
         data = get_accuracy_by_difficulty(
@@ -560,6 +685,23 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         self.assertEqual(data['datasets'][0]['data'], [50.0, None, 0.0])
 
     def test_points_and_active_users_are_weekly(self):
+        active_learner = get_user_model().objects.create_user(
+            username='active_without_completion',
+            password='test-only-password',
+        )
+        OrganizationMembership.objects.create(
+            organization=self.organization,
+            user=active_learner,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        LabAttempt.objects.create(
+            user=active_learner,
+            lab=self.easy_lab,
+            organization=self.organization,
+            status=LabAttempt.Status.IN_PROGRESS,
+            started_at=timezone.now(),
+        )
+        self.create_practice_answer()
         data = get_points_active(
             self.organization_ids,
             self.date_from,
@@ -567,8 +709,8 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         )
 
         self.assertEqual(len(data['labels']), 1)
-        self.assertEqual(data['datasets'][0]['data'], [15])
-        self.assertEqual(data['datasets'][1]['data'], [1])
+        self.assertEqual(data['datasets'][0]['data'], [16])
+        self.assertEqual(data['datasets'][1]['data'], [2])
 
     def test_leaderboard_and_at_risk_use_selected_attempts(self):
         tables = get_report_tables(

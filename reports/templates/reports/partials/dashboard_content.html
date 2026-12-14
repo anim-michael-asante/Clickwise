@@ -57,8 +57,8 @@
   {% if not form.errors %}
     <div class="reports-actions">
       <a class="secondary-button reports-export-button"
-         href="{% url 'reports:export-csv' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
-        Export CSV
+         href="{% url 'reports:export-pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        Export PDF
       </a>
     </div>
 
@@ -70,7 +70,7 @@
         <header class="reports-chart-heading">
           <div>
             <h3>Accuracy over time</h3>
-            <p>Correct classifications across the selected period.</p>
+            <p>Email lab results by difficulty and practice-round answers.</p>
           </div>
           <label class="reports-chart-granularity">
             <span>View by</span>
@@ -80,7 +80,7 @@
             </select>
           </label>
         </header>
-        {% include 'reports/partials/chart_body.html' with accessible_name='Accuracy percentage over time by lab difficulty' %}
+        {% include 'reports/partials/chart_body.html' with accessible_name='Accuracy over time by lab difficulty and practice rounds' %}
       </article>
 
       <article class="reports-chart-card" data-report-chart
@@ -90,7 +90,7 @@
         <header class="reports-chart-heading">
           <div>
             <h3>Attempts per lab</h3>
-            <p>Top 10 labs, grouped by outcome.</p>
+            <p>Top 10 completed labs, grouped by outcome.</p>
           </div>
         </header>
         {% include 'reports/partials/chart_body.html' with accessible_name='Correct and incorrect attempts grouped by lab' %}
@@ -116,10 +116,10 @@
         <header class="reports-chart-heading">
           <div>
             <h3>Attempt outcomes</h3>
-            <p>Completed attempts and in-progress attempts.</p>
+            <p>Submitted answers and unfinished lab or practice sessions.</p>
           </div>
         </header>
-        {% include 'reports/partials/chart_body.html' with accessible_name='Correct, incorrect and skipped attempt totals' %}
+        {% include 'reports/partials/chart_body.html' with accessible_name='Correct answers, incorrect answers and in-progress sessions' %}
       </article>
 
       <article class="reports-chart-card" data-report-chart
@@ -142,11 +142,50 @@
         <header class="reports-chart-heading">
           <div>
             <h3>Points and active users</h3>
-            <p>Weekly points earned alongside distinct learners.</p>
+            <p>Weekly points from labs and correct practice answers alongside active learners.</p>
           </div>
         </header>
         {% include 'reports/partials/chart_body.html' with accessible_name='Weekly points earned and active user totals' %}
       </article>
+    </section>
+
+    <section class="reports-table-section" aria-labelledby="reports-activity-heading">
+      <header class="reports-table-heading">
+        <div>
+          <h3 id="reports-activity-heading">Recent learner activity</h3>
+          <p>Lab and practice-round actions from the selected period.</p>
+        </div>
+      </header>
+      <div class="reports-table-scroll">
+        <table class="reports-table">
+          <caption class="visually-hidden">Recent learner lab activity</caption>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">User</th>
+              <th scope="col">Action</th>
+              <th scope="col">Training item</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for activity in recent_activity %}
+              <tr>
+                <td><time datetime="{{ activity.timestamp|date:'c' }}">{{ activity.timestamp|date:'M j, Y, P' }}</time></td>
+                <th scope="row">{{ activity.name }}</th>
+                <td>{{ activity.action }}</td>
+                <td>{{ activity.item_title }}</td>
+                <td>
+                  {{ activity.result }}
+                  {% if activity.points is not None %}({{ activity.points }} points){% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5">No learner activity in this period.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="reports-table-section" aria-labelledby="reports-leaderboard-heading">
