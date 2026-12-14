@@ -4,7 +4,7 @@
   {# Jakob's Law: use the familiar quiz pattern of a clear result, supporting context, then next action. #}
   <header class="result-heading">
     <span class="feedback-icon{% if not correct %} is-supportive{% endif %}" aria-hidden="true">{% if correct %}{% lucide 'check' %}{% else %}{% lucide 'refresh-cw' %}{% endif %}</span>
-    <div><p class="section-kicker">{% if correct %}NICE WORK{% else %}GOOD PRACTICE{% endif %}</p>
+    <div><p class="section-kicker">{{ lab.category|default:'EMAIL SAFETY' }} · {% if correct %}NICE WORK{% else %}GOOD PRACTICE{% endif %}</p>
       {# Error-tolerant feedback: incorrect answers invite another attempt without alarm styling. #}
       <h1>{% if correct %}Correct{% else %}Not quite{% endif %}</h1>
       <p class="scenario-title">{{ lab.title }}</p>

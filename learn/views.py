@@ -21,7 +21,17 @@ from .models import (
     EmailLab, EmailLabPathStep, EmailLabRedFlag, LabAttempt, LabFlagOutcome,
     LearningModule, LearningPath, OrganizationEmailLabVisibility,
 )
-from .scoring import score_lab_attempt
+from .scoring import HINT_COST, score_lab_attempt
+
+
+FALLBACK_DECOY_SIGNS = {
+    'sender': ('sender-domain-mismatch', 'Display name and sender address do not match'),
+    'subject': ('unexpected-subject-deadline', 'Subject adds an unexpected deadline'),
+    'body': ('password-or-payment-request', 'Message asks for a password or payment'),
+    'link': ('link-label-mismatch', 'Link destination differs from its visible text'),
+    'attachment': ('active-content-attachment', 'Unexpected attachment asks you to enable active content'),
+    'header': ('authentication-mismatch', 'Email authentication results disagree'),
+}
 
 
 def _verdict_label(verdict):
@@ -46,6 +56,36 @@ def _learning_context(request, active_tab):
         'active_nav': 'learn',
         'active_learn_tab': active_tab,
     }
+
+
+def _lab_sign_choices(user, lab):
+    """Return keyed true cues plus a small, plausible set of decoys per email area."""
+    signs = [
+        {'value': f'cue:{flag.code}', 'code': flag.code, 'label': flag.label,
+         'element': flag.element, 'is_decoy': False}
+        for flag in lab.red_flags.all()
+    ]
+    other_visible_labs = _visible_labs(user).exclude(pk=lab.pk)
+    for element, _label in EmailLabRedFlag.Element.choices:
+        current_labels = {sign['label'] for sign in signs if sign['element'] == element}
+        decoys = (
+            EmailLabRedFlag.objects.filter(lab__in=other_visible_labs, element=element)
+            .exclude(label__in=current_labels).order_by('lab__slug', 'pk')[:2]
+        )
+        decoy_count = 0
+        for flag in decoys:
+            signs.append({
+                'value': f'decoy:{flag.lab_id}:{flag.code}', 'code': flag.code,
+                'label': flag.label, 'element': flag.element, 'is_decoy': True,
+            })
+            decoy_count += 1
+        fallback_code, fallback_label = FALLBACK_DECOY_SIGNS[element]
+        if decoy_count < 2 and fallback_label not in current_labels:
+            signs.append({
+                'value': f'decoy:0:{fallback_code}', 'code': fallback_code,
+                'label': fallback_label, 'element': element, 'is_decoy': True,
+            })
+    return signs
 
 
 @_participant_page
@@ -273,6 +313,7 @@ def lab_detail(request, slug):
         'attachments': [{'name': attachment.name, 'file_type': attachment.file_type, 'size_label': attachment.size_label} for attachment in lab.attachments.all()],
     }
     context = _learning_context(request, 'modules')
+    sign_choices = _lab_sign_choices(request.user, lab)
     verdict_choices = [('phishing', 'Phishing'), ('legitimate', 'Clean')]
     # Randomize display order per visit; submitted values and answer scoring remain fixed.
     secrets.SystemRandom().shuffle(verdict_choices)
@@ -280,7 +321,9 @@ def lab_detail(request, slug):
         'lab': public_lab, 'attempt': attempt, 'lab_obj': lab,
         'hint_count': attempt.hints_used, 'page_title': lab.title,
         'flag_choices': EmailLabRedFlag.Element.choices,
-        'red_flag_choices': list(lab.red_flags.all()),
+        'sign_choices': sign_choices,
+        'progress': _lab_progress(lab, request.user),
+        'hint_cost': HINT_COST,
         'verdict_choices': verdict_choices,
     })
     return render(request, 'learn/lab_detail.html', context)
@@ -313,16 +356,17 @@ def lab_submit(request, slug):
     attempt = get_object_or_404(LabAttempt, user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS)
     verdict = request.POST.get('verdict', '')
     selected = request.POST.getlist('flag')
+    sign_choices = _lab_sign_choices(request.user, lab)
     allowed_elements = {choice for choice, _ in EmailLabRedFlag.Element.choices}
     allowed_values = (
         {f'area:{element}' for element in allowed_elements}
         | allowed_elements  # accept previously rendered forms during a deploy
-        | {f'cue:{code}' for code in lab.red_flags.values_list('code', flat=True)}
+        | {sign['value'] for sign in sign_choices}
     )
     if verdict not in {'phishing', 'legitimate'} or any(item not in allowed_values for item in selected):
         return HttpResponseBadRequest('Invalid answer.')
     selected = list(dict.fromkeys(selected))
-    uses_new_form = any(value.startswith(('cue:', 'area:')) for value in selected)
+    uses_new_form = any(value.startswith(('cue:', 'area:', 'decoy:')) for value in selected)
     elapsed = max(0, min(3600, int(time.time() - attempt.started_at.timestamp())))
     score = score_lab_attempt(lab, verdict, selected, attempt.hints_used)
     membership = _participant_membership(request.user)
@@ -364,7 +408,7 @@ def lab_submit(request, slug):
         'selected_verdict_display': _verdict_label(verdict),
         'correct_verdict_display': _verdict_label(lab.correct_verdict),
         'points_before': points_before,
-        'progress': _lab_progress(lab),
+        'progress': _lab_progress(lab, request.user),
         **learning,
     }
     if request.headers.get('HX-Request') == 'true':
@@ -392,16 +436,25 @@ def lab_result(request, attempt_id):
         'correct': score.verdict_correct,
         'selected_verdict_display': _verdict_label(attempt.verdict),
         'correct_verdict_display': _verdict_label(attempt.lab.correct_verdict),
-        'page_title': 'Lab feedback', 'progress': _lab_progress(attempt.lab), **_learning_context(request, 'modules'),
+        'page_title': 'Lab feedback', 'progress': _lab_progress(attempt.lab, request.user), **_learning_context(request, 'modules'),
     })
 
 
-def _lab_progress(lab):
+def _lab_progress(lab, user=None):
     step = lab.path_steps.filter(path__is_published=True).select_related('path').first()
-    if not step:
+    if step:
+        total = step.path.email_lab_steps.filter(lab__is_active=True).count()
+        if total:
+            return {'current': step.order, 'total': total}
+    if user is None:
         return None
-    total = step.path.email_lab_steps.filter(lab__is_active=True).count()
-    return {'current': step.order, 'total': total} if total else None
+    visible = _visible_labs(user).order_by('difficulty', 'order', 'title')
+    lab_ids = list(visible.values_list('pk', flat=True))
+    try:
+        current = lab_ids.index(lab.pk) + 1
+    except ValueError:
+        return None
+    return {'current': current, 'total': len(lab_ids)}
 
 
 def _message_preview(lab, flags):

@@ -355,7 +355,13 @@ class EmailLabTests(TestCase):
 
         page = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
         self.assertContains(page, 'value="cue:sender-domain"')
-        self.assertLess(page.content.index(b'What made you pause?'), page.content.index(b'What do you think?'))
+        self.assertContains(page, 'name="verdict" value="phishing"')
+        self.assertContains(page, 'data-sign-filter="sender" aria-pressed="false"')
+        self.assertNotContains(page, 'IMPERSONATION')
+        self.assertLess(
+            page.content.index(b'Where did you notice something?'),
+            page.content.index(b'What do you think?'),
+        )
 
         attempt = page.context['attempt']
         response = self.client.post(reverse('learn:lab-submit', args=[lab.slug]), {
@@ -369,6 +375,28 @@ class EmailLabTests(TestCase):
         self.assertEqual(attempt.score, 12)
         self.assertTrue(attempt.flag_outcomes.get(red_flag=sender_flag).found)
         self.assertFalse(attempt.flag_outcomes.get(red_flag=subject_flag).found)
+
+    def test_clean_lab_offers_decoys_and_scores_selected_decoys_as_false_signs(self):
+        lab = self.make_lab('clean-message', is_phishing=False, correct_verdict='legitimate')
+        other_lab = self.make_lab('other-message')
+        decoy = EmailLabRedFlag.objects.create(
+            lab=other_lab, code='unusual-sender-domain', label='Sender domain looks unfamiliar',
+            element='sender', explanation='This sender domain is not expected.',
+        )
+
+        page = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
+        decoy_value = f'decoy:{other_lab.pk}:{decoy.code}'
+        self.assertContains(page, f'value="{decoy_value}"')
+        attempt = page.context['attempt']
+        response = self.client.post(reverse('learn:lab-submit', args=[lab.slug]), {
+            'verdict': 'legitimate', 'flag': [decoy_value],
+        }, HTTP_HX_REQUEST='true')
+
+        self.assertEqual(response.status_code, 200)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.score, 9)
+        self.assertEqual(attempt.flags_found, [])
+        self.assertEqual(attempt.false_flags, [decoy_value])
 
     def test_answer_is_scored_once_and_feedback_shows_missed_flags(self):
         lab = self.make_lab()

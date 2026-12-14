@@ -1,21 +1,76 @@
 {% extends 'learn/base_participant.html' %}
 {% load static lucide %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/email-labs.css' %}?v=lab-player-3">{% endblock %}
 {% block participant_content %}
-<section class="lab-player"><a class="lab-back" href="{% url 'learn:labs' %}">{% lucide 'arrow-left' %} All Email Safety Labs</a><div class="lab-player-heading"><div><p class="section-kicker">{{ lab.category|default:'EMAIL SAFETY LAB' }}</p><h1>{{ lab.title }}</h1></div><span class="lab-difficulty lab-difficulty--{{ lab_obj.difficulty }}">{{ lab.difficulty }}</span></div>
-<div id="lab-stage" class="lab-stage"><article class="inbox-card" aria-label="Fictional email message"><div class="inbox-topline"><span class="inbox-avatar">{{ lab.sender_name|first|upper }}</span><div><strong>{{ lab.sender_name }}</strong><span>{{ lab.sender_email }}</span></div><time>{{ lab.sent_at|date:'M j, Y · g:i A' }}</time></div><dl class="inbox-meta"><div><dt>To</dt><dd>{{ lab.recipient }}</dd></div>{% if lab.reply_to %}<div><dt>Reply-to</dt><dd>{{ lab.reply_to }}</dd></div>{% endif %}<div><dt>Subject</dt><dd>{{ lab.subject }}</dd></div></dl><iframe class="inbox-body" title="Email content" sandbox="allow-same-origin" referrerpolicy="no-referrer" srcdoc="&lt;link rel=&quot;stylesheet&quot; href=&quot;{% static 'css/email-labs-inbox.css' %}&quot;&gt;&lt;main class=&quot;simulated-email&quot;&gt;{{ lab.body_html }}&lt;/main&gt;"></iframe><output class="link-reveal" data-link-reveal aria-live="polite">Tap a message link to inspect its destination. Links cannot open.</output><div class="inbox-attachments">{% for attachment in lab.attachments %}<div>{% lucide 'paperclip' %}<span>{{ attachment.name }}</span><small>{{ attachment.file_type }} · {{ attachment.size_label }}</small></div>{% endfor %}</div><details class="email-headers"><summary>View message headers</summary><dl>{% for key,value in lab.headers.items %}<div><dt>{{ key|upper }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></details></article>
-<form method="post" action="{% url 'learn:lab-submit' lab_obj.slug %}" class="lab-answer-form" hx-post="{% url 'learn:lab-submit' lab_obj.slug %}" hx-target="#lab-stage" hx-swap="outerHTML" data-lab-answer>
-{% csrf_token %}
-<fieldset>
-    <legend>What made you pause? <span>Select all that apply</span></legend>
-    <p class="answer-help">Choose where you noticed something, then select the specific signs that looked suspicious.</p>
-    <div class="flag-controls">{% for value,label in flag_choices %}<label><input type="checkbox" name="flag" value="area:{{ value }}"><span>{{ label }}</span></label>{% endfor %}</div>
-    {% if red_flag_choices %}<div class="cue-choice-controls">{% for flag in red_flag_choices %}<label><input type="checkbox" name="flag" value="cue:{{ flag.code }}"><span><strong>{{ flag.label }}</strong><small>{{ flag.get_element_display }}</small></span></label>{% endfor %}</div>{% endif %}
-</fieldset>
-<fieldset><legend>What do you think?</legend><div class="verdict-controls">{% for value,label in verdict_choices %}<button type="submit" name="verdict" value="{{ value }}" class="verdict-button verdict-{{ value }}">{% if value == 'phishing' %}{% lucide 'shield-alert' %}{% else %}{% lucide 'circle-check' %}{% endif %} {{ label }}</button>{% endfor %}</div></fieldset>
-<button class="hint-button" type="button" data-hint-url="{% url 'learn:lab-hint' lab_obj.slug %}" data-hint-count="{{ hint_count }}" {% if hint_count >= 3 %}disabled{% endif %}>{% lucide 'lightbulb' %} Reveal a hint <span data-hints-left>{{ hint_count }} of 3 used</span></button><p class="hint-message" data-hint-message aria-live="polite"></p>
-</form>
-</div></section>
+<section class="lab-player">
+    <a class="lab-back" href="{% url 'learn:labs' %}">{% lucide 'arrow-left' %} All Email Safety Labs</a>
+    <header class="lab-player-heading">
+        <div>
+            <p class="section-kicker">EMAIL SAFETY LAB{% if progress %} <span aria-hidden="true">·</span> Lab {{ progress.current }} of {{ progress.total }}{% endif %}</p>
+            <h1>{{ lab.title }}</h1>
+        </div>
+        <div class="lab-player-meta"><span class="lab-difficulty lab-difficulty--{{ lab_obj.difficulty }}">{{ lab.difficulty }}</span><span class="lab-points">+{{ lab_obj.points_value }} points</span></div>
+    </header>
+
+    <div id="lab-stage" class="lab-stage">
+        {# Visual hierarchy and Jakob's Law: make the familiar email card the first, largest reading region. #}
+        <article class="inbox-card" aria-label="Fictional email message">
+            <p class="simulated-ribbon">{% lucide 'info' %} Simulated message · Safe to inspect</p>
+            <div class="inbox-topline">
+                <span class="inbox-avatar" aria-hidden="true">{{ lab.sender_name|first|upper }}</span>
+                <div><strong>{{ lab.sender_name }}</strong><span>{{ lab.sender_email }}</span></div>
+                <time>{{ lab.sent_at|date:'M j, Y · g:i A' }}</time>
+            </div>
+            <dl class="inbox-meta">
+                <div><dt>To</dt><dd>{{ lab.recipient }}</dd></div>
+                {% if lab.reply_to %}<div><dt>Reply-to</dt><dd>{{ lab.reply_to }}</dd></div>{% endif %}
+                <div><dt>Subject</dt><dd>{{ lab.subject }}</dd></div>
+            </dl>
+            <iframe class="inbox-body" title="Email content" sandbox="allow-same-origin" referrerpolicy="no-referrer" srcdoc="&lt;link rel=&quot;stylesheet&quot; href=&quot;{% static 'css/email-labs-inbox.css' %}?v=lab-player-2&quot;&gt;&lt;main class=&quot;simulated-email&quot;&gt;{{ lab.body_html }}&lt;/main&gt;"></iframe>
+            <output class="link-reveal" data-link-reveal aria-live="polite">
+                {% lucide 'info' %}<span data-link-reveal-text>Inspect a link to see its destination. Links cannot open here.</span>
+            </output>
+            {% if lab.attachments %}<div class="inbox-attachments" aria-label="Attachments">{% for attachment in lab.attachments %}<div>{% lucide 'paperclip' %}<span>{{ attachment.name }}</span><small>{{ attachment.file_type }} · {{ attachment.size_label }}</small></div>{% endfor %}</div>{% endif %}
+            <details class="email-headers"><summary>View message headers</summary><dl>{% for key,value in lab.headers.items %}<div><dt>{{ key|upper }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></details>
+        </article>
+
+        <form method="post" action="{% url 'learn:lab-submit' lab_obj.slug %}" class="lab-answer-form" hx-post="{% url 'learn:lab-submit' lab_obj.slug %}" hx-target="#lab-stage" hx-swap="outerHTML" data-lab-answer>
+            {% csrf_token %}
+            {# Proximity/Common Region: the numbered fieldsets keep the three decisions in distinct, ordered steps. #}
+            <fieldset class="answer-step">
+                <legend><span class="step-number" aria-hidden="true">1</span> Where did you notice something?</legend>
+                <p class="answer-help">Choose a part of the email. You can switch areas without losing your selections.</p>
+                <div class="flag-controls" role="group" aria-label="Filter signs by email area">
+                    {% for value,label in flag_choices %}<button type="button" class="area-chip" data-sign-filter="{{ value }}" aria-pressed="false"><span>{{ label }}</span><span class="area-count" data-sign-count="{{ value }}" aria-label="0 selected">0</span></button>{% endfor %}
+                </div>
+            </fieldset>
+            <fieldset class="answer-step">
+                <legend><span class="step-number" aria-hidden="true">2</span> Which signs looked suspicious?</legend>
+                <p class="answer-help" data-sign-prompt>Pick a part of the email to see its possible signs.</p>
+                <p class="answer-help" data-sign-empty hidden>No extra signs are available for this part.</p>
+                <div class="cue-choice-controls" data-sign-list>
+                    {% for sign in sign_choices %}<label class="cue-choice" data-sign-row data-element="{{ sign.element }}" hidden><input type="checkbox" name="flag" value="{{ sign.value }}" data-sign-choice><span class="custom-check" aria-hidden="true"></span><span class="cue-choice-label">{{ sign.label }}</span></label>{% endfor %}
+                </div>
+            </fieldset>
+            <fieldset class="answer-step">
+                <legend><span class="step-number" aria-hidden="true">3</span> What do you think?</legend>
+                <div class="verdict-controls" role="radiogroup" aria-label="Choose whether the email is clean or phishing">
+                    {% for value,label in verdict_choices %}<label class="verdict-option"><input type="radio" name="verdict" value="{{ value }}" data-verdict-choice><span class="verdict-option-content"><span class="verdict-check" aria-hidden="true">{% lucide 'check' %}</span><span>{{ label }}</span></span></label>{% endfor %}
+                </div>
+            </fieldset>
+            <div class="hint-area">
+                <button class="hint-button" type="button" data-hint-url="{% url 'learn:lab-hint' lab_obj.slug %}" data-hint-count="{{ hint_count }}" {% if hint_count >= 3 %}disabled{% endif %}>{% lucide 'lightbulb' %} Reveal a hint <span data-hints-left>{{ hint_count }} of 3 used</span></button>
+                <p class="hint-cost">Hints cost {{ hint_cost }} points each.</p>
+                <p class="hint-message" data-hint-message aria-live="polite"></p>
+            </div>
+            {# Error prevention and Fitts's Law: one thumb-sized confirmation action submits the selected radio value. #}
+            <div class="answer-submit-bar">
+                <p class="selection-summary" data-selection-summary aria-live="polite">Choose a verdict to continue.</p>
+                <button class="check-answer" type="submit" data-check-answer disabled>Check my answer</button>
+            </div>
+        </form>
+    </div>
+</section>
 {{ lab.links|json_script:'lab-links' }}
 {% endblock %}
-{% block page_scripts %}<script src="{% static 'vendor/htmx.min.js' %}" defer></script><script src="{% static 'js/htmx-config.js' %}" defer></script><script src="{% static 'js/email-labs.js' %}" defer></script><script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
+{% block page_scripts %}<script src="{% static 'js/email-labs.js' %}?v=lab-player-2" defer></script><script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}

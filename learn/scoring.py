@@ -35,6 +35,7 @@ def score_lab_attempt(lab, verdict, selected_elements, hints_used):
     # Keep the old element-only submission format working for existing attempts
     # and callers. New form submissions select individual cues explicitly.
     uses_new_form = any(value.startswith(('cue:', 'area:')) for value in selected)
+    uses_new_form = uses_new_form or any(value.startswith('decoy:') for value in selected)
     if uses_new_form:
         found = explicit_codes & expected_codes
     else:
@@ -44,7 +45,9 @@ def score_lab_attempt(lab, verdict, selected_elements, hints_used):
             for flag in expected_by_element.get(element, ())
         )
     missed = expected_codes - found
-    false_elements = selected_elements_only - frozenset(expected_by_element)
+    false_elements = (
+        selected_elements_only - frozenset(expected_by_element)
+    ) | frozenset(value for value in selected if value.startswith('decoy:'))
     verdict_correct = verdict == lab.correct_verdict
     base = lab.points_value if verdict_correct else 0
     score = max(

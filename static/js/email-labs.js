@@ -5,29 +5,102 @@
     try { return JSON.parse(node.textContent); } catch { return []; }
   };
 
+  // Visibility of system status: show a destination immediately, without allowing the simulated link to navigate.
   const wireEmailLinks = () => {
     const frame = document.querySelector('.inbox-body');
     const output = document.querySelector('[data-link-reveal]');
-    if (!frame || !output) return;
+    const outputText = output?.querySelector('[data-link-reveal-text]');
+    if (!frame || !output || frame.dataset.wired) return;
+    frame.dataset.wired = 'true';
     frame.addEventListener('load', () => {
       let doc;
       try { doc = frame.contentDocument; } catch { return; }
+      if (!doc?.body) return;
+      frame.style.height = `${Math.max(180, doc.body.scrollHeight + 8)}px`;
       const links = parseLinks();
-      doc.querySelectorAll('span').forEach((span) => {
-        const match = links.find((link) => span.textContent.trim() === link.display_text.trim());
+      doc.querySelectorAll('a, span').forEach((node) => {
+        const match = links.find((link) => node.textContent.trim() === link.display_text.trim());
         if (!match) return;
-        span.tabIndex = 0;
-        span.setAttribute('role', 'button');
-        span.dataset.realUrl = match.real_url;
-        span.classList.add('lab-inert-link');
-        const reveal = () => { output.textContent = `Destination (will not open): ${span.dataset.realUrl}`; };
-        span.addEventListener('click', reveal);
-        span.addEventListener('focus', reveal);
-        span.addEventListener('keydown', (event) => {
-          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); }
+        node.tabIndex = 0;
+        node.setAttribute('role', 'button');
+        node.setAttribute('aria-label', `Inspect destination for ${match.display_text}`);
+        node.dataset.realUrl = match.real_url;
+        node.classList.add('lab-inert-link');
+        const reveal = (event) => {
+          event?.preventDefault();
+          if (outputText) outputText.textContent = `Destination: ${node.dataset.realUrl} · Links cannot open here.`;
+        };
+        node.addEventListener('click', reveal);
+        node.addEventListener('mouseenter', reveal);
+        node.addEventListener('focus', reveal);
+        node.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') reveal(event);
         });
       });
-    }, { once: true });
+    }, {once: true});
+  };
+
+  // Hick's Law and progressive disclosure: a chip reveals one area while checkbox state survives category changes.
+  const wireSignPicker = () => {
+    const form = document.querySelector('[data-lab-answer]');
+    if (!form || form.dataset.pickerWired) return;
+    form.dataset.pickerWired = 'true';
+    const chips = [...form.querySelectorAll('[data-sign-filter]')];
+    const rows = [...form.querySelectorAll('[data-sign-row]')];
+    const prompt = form.querySelector('[data-sign-prompt]');
+    const emptyMessage = form.querySelector('[data-sign-empty]');
+    const checkButton = form.querySelector('[data-check-answer]');
+    const summary = form.querySelector('[data-selection-summary]');
+
+    const update = () => {
+      const selectedArea = chips.find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.signFilter;
+      rows.forEach((row) => { row.hidden = !selectedArea || row.dataset.element !== selectedArea; });
+      if (prompt) prompt.hidden = Boolean(selectedArea);
+      if (emptyMessage) emptyMessage.hidden = !selectedArea || rows.some((row) => row.dataset.element === selectedArea);
+      chips.forEach((chip) => {
+        const area = chip.dataset.signFilter;
+        const count = form.querySelectorAll(`[data-sign-row][data-element="${area}"] input:checked`).length;
+        const badge = chip.querySelector('[data-sign-count]');
+        if (badge) {
+          badge.textContent = String(count);
+          badge.setAttribute('aria-label', `${count} selected`);
+        }
+      });
+      const chosenVerdict = form.querySelector('[data-verdict-choice]:checked');
+      const selectedSigns = form.querySelectorAll('[data-sign-choice]:checked').length;
+      const verdictLabel = chosenVerdict
+        ? (chosenVerdict.value === 'phishing' ? 'Phishing' : 'Clean')
+        : null;
+      if (summary) {
+        summary.textContent = verdictLabel
+          ? `${verdictLabel} · ${selectedSigns} ${selectedSigns === 1 ? 'sign' : 'signs'} selected`
+          : 'Choose a verdict to continue.';
+      }
+      if (checkButton) checkButton.disabled = !chosenVerdict || form.dataset.submitting === 'true';
+    };
+
+    chips.forEach((chip) => chip.addEventListener('click', () => {
+      const wasPressed = chip.getAttribute('aria-pressed') === 'true';
+      chips.forEach((item) => item.setAttribute('aria-pressed', 'false'));
+      if (!wasPressed) chip.setAttribute('aria-pressed', 'true');
+      update();
+    }));
+    form.addEventListener('change', update);
+    form.addEventListener('submit', () => {
+      form.dataset.submitting = 'true';
+      form.setAttribute('aria-busy', 'true');
+      if (checkButton) {
+        checkButton.disabled = true;
+        checkButton.textContent = 'Checking your answer…';
+      }
+    });
+    form.addEventListener('htmx:responseError', () => {
+      form.dataset.submitting = 'false';
+      form.removeAttribute('aria-busy');
+      if (checkButton) checkButton.textContent = 'Check my answer';
+      update();
+    });
+    update();
   };
 
   const wireHints = () => {
@@ -37,7 +110,9 @@
     button.addEventListener('click', async () => {
       const form = button.closest('form');
       const csrf = form?.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+      const message = form?.querySelector('[data-hint-message]');
       button.disabled = true;
+      if (message) message.textContent = 'Loading hint…';
       try {
         const response = await fetch(button.dataset.hintUrl, {
           method: 'POST', credentials: 'same-origin',
@@ -45,13 +120,11 @@
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not load a hint.');
-        const message = document.querySelector('[data-hint-message]');
         if (message) message.textContent = payload.hint;
-        const left = document.querySelector('[data-hints-left]');
+        const left = form?.querySelector('[data-hints-left]');
         if (left) left.textContent = `${3 - payload.remaining} of 3 used`;
         button.disabled = payload.remaining === 0;
       } catch (error) {
-        const message = document.querySelector('[data-hint-message]');
         if (message) message.textContent = error.message;
         button.disabled = false;
       }
@@ -59,7 +132,7 @@
   };
 
   const animateResult = () => {
-    // Feedback and Doherty Threshold: start reward and nav updates as soon as HTMX swaps the result.
+    // Doherty Threshold: update reward counters as soon as HTMX displays the result.
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.querySelectorAll('[data-points-count]').forEach((node) => {
       if (node.dataset.animated) return;
@@ -108,8 +181,9 @@
     });
   };
 
-  const init = () => { wireEmailLinks(); wireHints(); wireCueDisclosure(); animateResult(); };
-  document.addEventListener('DOMContentLoaded', init);
+  const init = () => { wireEmailLinks(); wireSignPicker(); wireHints(); wireCueDisclosure(); animateResult(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
+  else init();
   document.addEventListener('htmx:afterSwap', init);
   document.addEventListener('htmx:oobAfterSwap', init);
 })();
