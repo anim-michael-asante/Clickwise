@@ -1,12 +1,17 @@
-<div class="reports-chart-body">
+<div class="reports-chart-body" data-chart-body>
   <div class="reports-chart-skeleton" data-chart-loading aria-hidden="true"></div>
   <p class="reports-chart-empty" data-chart-empty role="status" hidden>
-    No completed attempts in this period yet.
+    No activity in this period yet.
   </p>
+  <div class="reports-chart-sparse" data-chart-sparse role="status" hidden><strong data-sparse-value></strong><span>Not enough activity yet. Trends appear after a few days of attempts.</span></div>
   <div class="reports-chart-error" data-chart-error role="alert" hidden>
     <span data-chart-error-message>Chart data could not be loaded.</span>
     <button class="secondary-button" type="button" data-chart-retry>Retry</button>
   </div>
-  <canvas data-chart-canvas role="img" aria-label="{{ accessible_name }}" hidden></canvas>
+  <div class="reports-chart-visual" data-chart-visual hidden>
+    {% if split %}<div class="reports-split-charts"><section><h5>Points per week</h5><div class="reports-chart-plot"><canvas data-split-canvas="Points earned" role="img" aria-label="Weekly points earned"></canvas></div><p data-split-sparse="Points earned" hidden></p></section><section><h5>Active learners per week</h5><div class="reports-chart-plot"><canvas data-split-canvas="Active users" role="img" aria-label="Weekly active learners"></canvas></div><p data-split-sparse="Active users" hidden></p></section></div>{% else %}<canvas data-chart-canvas role="img" aria-label="{{ accessible_name }}" aria-describedby="{{ accessible_name|slugify }}-summary"></canvas>{% endif %}
+  </div>
 </div>
-<p class="reports-chart-summary" data-chart-summary aria-live="polite"></p>
+<p class="reports-chart-takeaway" data-chart-takeaway>{% if takeaway %}{{ takeaway }}{% endif %}</p>
+<p class="visually-hidden" data-chart-summary id="{{ accessible_name|slugify }}-summary" aria-live="polite"></p>
+<details class="reports-data-table"><summary>View data table</summary><div data-chart-table></div></details>

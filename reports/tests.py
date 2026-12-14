@@ -1,5 +1,6 @@
 import io
 from datetime import timedelta
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -309,7 +310,7 @@ class ReportsServiceTests(ReportsTestDataMixin, TestCase):
             self.today,
         )
 
-        self.assertEqual(metrics['labs_completed']['change'], '0.0%')
+        self.assertEqual(metrics['labs_completed']['change'], '0 labs')
         self.assertEqual(metrics['labs_completed']['direction'], 'flat')
 
     def test_saving_an_attempt_invalidates_cached_kpis_after_commit(self):
@@ -483,6 +484,56 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         self.assertNotIn('south_learner', response.content.decode())
         self.assertNotIn('South Lab', response.content.decode())
 
+    def test_every_chart_endpoint_returns_descriptive_labels(self):
+        self.client.force_login(self.admin)
+        endpoints = (
+            'accuracy-trend', 'attempts-by-lab', 'missed-flags', 'outcomes',
+            'accuracy-by-difficulty', 'points-active',
+        )
+        for endpoint in endpoints:
+            with self.subTest(endpoint=endpoint):
+                payload = self.client.get(reverse(f'reports:{endpoint}')).json()
+                self.assertTrue(payload['labels'])
+                self.assertTrue(all(str(label).strip() for label in payload['labels']))
+                self.assertTrue(all(not str(label).isdecimal() for label in payload['labels']))
+
+    def test_count_chart_series_use_integer_values(self):
+        self.client.force_login(self.admin)
+        for endpoint in ('attempts-by-lab', 'missed-flags', 'outcomes', 'points-active'):
+            with self.subTest(endpoint=endpoint):
+                payload = self.client.get(reverse(f'reports:{endpoint}')).json()
+                for dataset in payload['datasets']:
+                    self.assertTrue(all(value is None or isinstance(value, int) for value in dataset['data']))
+
+    def test_outcome_segments_use_the_documented_semantic_palette(self):
+        source = (Path(__file__).resolve().parents[1] / 'static' / 'js' / 'reports.js').read_text()
+        self.assertIn('backgroundColor = [color("correct"), color("incorrect"), color("sky")]', source)
+        self.assertIn('correct: "--color-green"', source)
+        self.assertIn('incorrect: "--color-danger"', source)
+        self.assertIn('sky: "--color-sky"', source)
+
+    def test_csv_export_is_utf8_bom_and_tenant_scoped(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('reports:export-csv'))
+        content = b''.join(response.streaming_content)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertTrue(content.startswith(b'\xef\xbb\xbf'))
+        self.assertIn(b'North Lab', content)
+        self.assertNotIn(b'South Lab', content)
+
+    def test_recent_activity_links_to_scoped_attempt_details(self):
+        self.client.force_login(self.admin)
+        attempt = LabAttempt.objects.get(organization=self.organization)
+        response = self.client.get(reverse('reports:activity-detail', args=['lab', attempt.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'North Lab')
+        foreign_attempt = LabAttempt.objects.filter(organization=self.other_organization).first()
+        self.assertEqual(
+            self.client.get(reverse('reports:activity-detail', args=['lab', foreign_attempt.pk])).status_code,
+            404,
+        )
+
     def test_chart_api_rejects_an_unsupported_granularity(self):
         self.client.force_login(self.admin)
 
@@ -525,6 +576,8 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Recent learner activity')
+        self.assertContains(response, '1 day')
+        self.assertNotContains(response, '1 days')
         self.assertContains(response, 'Started lab')
         self.assertContains(response, 'Recently Started')
         self.assertContains(response, 'Completed lab')
@@ -708,9 +761,12 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
             self.date_to,
         )
 
-        self.assertEqual(len(data['labels']), 1)
-        self.assertEqual(data['datasets'][0]['data'], [16])
-        self.assertEqual(data['datasets'][1]['data'], [2])
+        self.assertGreaterEqual(len(data['labels']), 2)
+        self.assertEqual(len(data['datasets'][0]['data']), len(data['labels']))
+        self.assertEqual(len(data['datasets'][1]['data']), len(data['labels']))
+        active_week = data['labels'].index((self.today - timedelta(days=self.today.weekday())).isoformat())
+        self.assertEqual(data['datasets'][0]['data'][active_week], 16)
+        self.assertEqual(data['datasets'][1]['data'][active_week], 2)
 
     def test_leaderboard_and_at_risk_use_selected_attempts(self):
         tables = get_report_tables(

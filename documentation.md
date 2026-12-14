@@ -34,8 +34,8 @@ configured SMTP backend outside DEBUG.
 
 - **Current phase:** Reports pass 1 is complete: staff route, tenant-scoped
   aggregation services, cache invalidation, and data-backed KPI filters/cards.
-  Reports pass 2 is complete: chart APIs and local Chart.js, leaderboard and
-  at-risk tables, PDF export, and a DEBUG-only demo-data command. The local
+  Reports pass 2 is complete: chart APIs and local Chart.js, learner activity,
+  leaderboard and at-risk tables, PDF and CSV exports, and a DEBUG-only demo-data command. The local
   database is SQLite; production deployment configuration is still required.
 - **Completed:** Django project scaffold and dependency declaration; this
   product brief and initial design palette; functional sign-up, login, and
@@ -46,8 +46,8 @@ configured SMTP backend outside DEBUG.
   initial Free plan record, database-backed staff dashboard summaries, and a
   resumable, role-aware first-run onboarding tour; Reports app and route,
   tenant-scoped KPI and chart services with five-minute caching/invalidation,
-  HTMX-driven filters/cards/charts, recent activity and learner tables, PDF
-  export, and synthetic demo data.
+  HTMX-driven filters/cards/charts, recent activity detail, learner tables,
+  PDF and streamed UTF-8-BOM CSV exports, and synthetic demo data.
 - **Not yet implemented:** Campaign lifecycle, scenario authoring, and
   path/module completion tracking.
 
@@ -301,6 +301,10 @@ authentication. Password reset links expire after one hour.
 - `GET /admin-panel/reports/export.pdf` downloads a PDF of the current filtered
   report, including KPI values, chart summaries and data, recent activity,
   leaderboard, and at-risk users.
+- `GET /admin-panel/reports/export.csv` streams the current filtered KPI,
+  chart, recent activity, leaderboard, and at-risk data as a UTF-8-BOM CSV file.
+- `GET /admin-panel/reports/activity/<kind>/<id>/` displays a staff-only,
+  organization-scoped lab, practice answer, or practice-round activity detail.
 - `POST /admin-panel/reports/reminders/<user_id>/` validates the participant's
   workspace membership, then returns an explicit 503 because reminders are not
   configured; no message is sent.
@@ -392,7 +396,9 @@ authentication. Password reset links expire after one hour.
   practice activity in the last 14 days.
 - Chart.js 4.6.3 is served from `static/vendor/` with its MIT license; no CDN is
   used. The chart cards describe their series in text, support reduced motion,
-  and are destroyed/recreated after HTMX swaps.
+  use explicit category scales for human-readable axes, and are
+  destroyed/recreated after HTMX swaps. Sparse trends show latest values, and
+  weekly points and active learners use separate charts.
 - Demo report records are synthetic and are created only by
   `python manage.py seed_reports_demo` when `DEBUG=true`. Reminders remain
   unavailable because Celery and a report email workflow are not configured.

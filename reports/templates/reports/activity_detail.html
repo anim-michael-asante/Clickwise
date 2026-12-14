@@ -1,0 +1,10 @@
+{% extends "game/base_app.html" %}
+{% block title %}Activity details | Clickwise{% endblock %}
+{% block content %}
+<main class="reports-page reports-activity-detail" aria-labelledby="activity-detail-heading">
+  <a href="{% url 'reports:index' %}">Back to Reports</a>
+  <h2 id="activity-detail-heading">{{ item_title }}</h2>
+  <dl><dt>Learner</dt><dd>{{ activity_user }}</dd><dt>Result</dt><dd>{{ activity_result }}</dd><dt>When</dt><dd><time datetime="{{ activity_timestamp|date:'c' }}">{{ activity_timestamp|date:'M j, Y, P' }}</time></dd></dl>
+  {% if is_lab_activity %}<h3>Email lab</h3><p>{{ item.lab.subject }}</p><p>{{ item.lab.sender_name }} · {{ item.lab.sender_email }}</p>{% endif %}
+</main>
+{% endblock %}

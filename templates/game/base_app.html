@@ -81,8 +81,12 @@
       </button>
 
       <div class="topbar-greeting" data-display-name="{{ request.user.get_full_name|default:request.user.username|default:'Admin' }}">
-        <p class="eyebrow">Workspace overview</p>
-        <h1 data-greeting>Good morning, Admin</h1>
+        {% if active_section == 'reports' %}
+          <h1 class="visually-hidden">Reports</h1>
+        {% else %}
+          <p class="eyebrow">Workspace overview</p>
+          <h1 data-greeting>Good morning, Admin</h1>
+        {% endif %}
       </div>
 
       <div class="topbar-tools">

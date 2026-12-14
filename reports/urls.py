@@ -18,6 +18,8 @@ urlpatterns = [
     ),
     path('api/points-active/', views.points_active, name='points-active'),
     path('export.pdf', views.export_pdf, name='export-pdf'),
+    path('export.csv', views.export_csv, name='export-csv'),
+    path('activity/<str:kind>/<int:object_id>/', views.activity_detail, name='activity-detail'),
     path(
         'reminders/<int:user_id>/',
         views.send_reminder,

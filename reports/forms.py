@@ -1,7 +1,8 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from game.models import Organization, Team
+from game.models import Organization, OrganizationMembership, Team, TeamMembership
 from learn.models import EmailLab
 
 
@@ -50,6 +51,12 @@ class ReportFilterForm(forms.Form):
         empty_label='All organizations',
         label='Organization',
     )
+    activity_user = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        empty_label='All learners',
+        label='Learner',
+    )
 
     def __init__(
         self,
@@ -84,6 +91,19 @@ class ReportFilterForm(forms.Form):
         self.fields['team'].queryset = Team.objects.filter(
             organization__in=team_organizations,
         ).order_by('name')
+        learner_memberships = OrganizationMembership.objects.filter(
+            organization__in=team_organizations,
+            role=OrganizationMembership.Role.PARTICIPANT,
+            is_active=True,
+        )
+        team_id = self.data.get('team') if self.is_bound else self.initial.get('team')
+        if team_id and self.fields['team'].queryset.filter(pk=team_id).exists():
+            learner_memberships = learner_memberships.filter(
+                team_assignments__team_id=team_id,
+            )
+        self.fields['activity_user'].queryset = get_user_model().objects.filter(
+            pk__in=learner_memberships.values('user_id'),
+        ).order_by('first_name', 'last_name', 'username').distinct()
 
     def clean(self):
         cleaned_data = super().clean()

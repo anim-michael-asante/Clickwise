@@ -212,20 +212,16 @@ def _sparkline_points(values):
     return ' '.join(points)
 
 
-def _change(current, previous):
+def _change(current, previous, unit):
     if current is None:
-        return 'No comparison yet', 'flat'
+        return 'No data', 'flat'
     if previous is None:
-        return ('New' if current else 'No prior activity'), 'up' if current else 'flat'
-    if previous == 0:
-        if current == 0:
-            return '0.0%', 'flat'
-        return 'New', 'up'
-    change = round((current - previous) * 100 / abs(previous), 1)
-    direction = 'up' if change > 0 else 'down' if change < 0 else 'flat'
-    if direction == 'flat':
-        return '0.0%', direction
-    return f'{abs(change):.1f}%', direction
+        return 'No previous data', 'flat'
+    delta = round(current - previous, 1)
+    direction = 'up' if delta > 0 else 'down' if delta < 0 else 'flat'
+    sign = '+' if delta > 0 else ''
+    value = f'{sign}{delta:g}'
+    return f'{value} {unit}', direction
 
 
 def _daily_metrics(attempts):
@@ -441,37 +437,34 @@ def _build_kpis(organization_ids, date_from, date_to, difficulty, team_id):
         ),
     }
     labels = {
-        'active_users': (
-            'Total active users',
-            '',
-            'Distinct users active in a lab or practice round',
-        ),
-        'labs_completed': ('Labs completed', '', 'Completed lab attempts'),
+        'active_users': ('Total active users', 'users', 'Distinct active users'),
+        'labs_completed': ('Labs completed', 'labs', 'Completed lab attempts'),
         'accuracy': (
             'Average accuracy',
-            '%',
-            'Correct classifications divided by submitted answers',
+            'percentage points',
+            'Correct answers ÷ submitted answers',
         ),
         'phish_report_rate': (
             'Phish-report rate',
-            '%',
-            'Phishing items correctly identified across labs and practice rounds',
+            'percentage points',
+            'Correct phishing identifications ÷ phishing items',
         ),
     }
     metrics = []
-    for key, (label, unit, description) in labels.items():
+    for key, (label, delta_unit, description) in labels.items():
         value = current_values[key]
-        change, direction = _change(value, previous_values[key])
+        change, direction = _change(value, previous_values[key], delta_unit)
+        display_unit = '%' if key in {'accuracy', 'phish_report_rate'} and value is not None else ''
         metrics.append({
             'key': key,
             'label': label,
             'description': description,
             'display_value': (
                 '—' if value is None
-                else f'{value:.1f}' if unit
+                else f'{value:.1f}' if key in {'accuracy', 'phish_report_rate'}
                 else str(value)
             ),
-            'unit': unit if value is not None else '',
+            'unit': display_unit,
             'change': change,
             'direction': direction,
             'sparkline_points': _sparkline_points(sparkline_series[key]),
@@ -485,6 +478,8 @@ def _build_kpis(organization_ids, date_from, date_to, difficulty, team_id):
             or current_practice_answers.exists()
             or current_practice_rounds.exists()
         ),
+        'sample_users': current_values['active_users'],
+        'sample_attempts': current['attempts'] + current_practice['attempts'],
     }
 
 
@@ -561,7 +556,7 @@ def _chart_payload(labels, datasets, has_data, summary):
         'labels': labels,
         'datasets': datasets,
         'has_data': has_data,
-        'summary': summary if has_data else 'No completed lab activity in this period yet.',
+        'summary': summary if has_data else 'No activity in this period yet.',
     }
 
 
@@ -674,7 +669,10 @@ def get_accuracy_trend(
             periods,
             datasets,
             bool(rows or practice_rows),
-            f'Accuracy by difficulty: {", ".join(summary_parts)}.',
+            (
+                f'Latest results: {", ".join(summary_parts[:2])}.'
+                if summary_parts else 'No attempts yet.'
+            ),
         )
 
     return _cached_report_data(
@@ -708,15 +706,15 @@ def get_attempts_by_lab(organization_ids, date_from, date_to, difficulty='all', 
             )
             .order_by('-total', 'lab__title')[:10]
         )
-        labels = [row['lab__title'] for row in rows]
+        labels = [row['lab__title'] for row in rows] or ['No lab attempts']
         datasets = [
-            {'label': 'Correct', 'data': [row['correct'] for row in rows]},
-            {'label': 'Incorrect', 'data': [row['incorrect'] for row in rows]},
+            {'label': 'Correct', 'data': [row['correct'] for row in rows] or [0]},
+            {'label': 'Incorrect', 'data': [row['incorrect'] for row in rows] or [0]},
         ]
-        summary = 'Most attempted labs: ' + ', '.join(
-            f'{row["lab__title"]} ({row["total"]} attempts)'
-            for row in rows
-        ) + '.'
+        summary = (
+            f'Most attempted: {rows[0]["lab__title"]} ({rows[0]["total"]} attempts).'
+            if rows else 'No attempts yet.'
+        )
         return _chart_payload(labels, datasets, bool(rows), summary)
 
     return _cached_report_data(
@@ -739,12 +737,12 @@ def get_missed_flags(organization_ids, date_from, date_to, difficulty='all', tea
             .annotate(misses=Count('pk'))
             .order_by('-misses', 'red_flag__label')[:10]
         )
-        labels = [row['red_flag__label'] for row in rows]
-        datasets = [{'label': 'Missed flags', 'data': [row['misses'] for row in rows]}]
-        summary = 'Most missed red flags: ' + ', '.join(
-            f'{row["red_flag__label"]} ({row["misses"]} misses)'
-            for row in rows
-        ) + '.'
+        labels = [row['red_flag__label'] for row in rows] or ['No missed red flags']
+        datasets = [{'label': 'Missed flags', 'data': [row['misses'] for row in rows] or [0]}]
+        summary = (
+            f'Most missed: {rows[0]["red_flag__label"]} ({rows[0]["misses"]} misses).'
+            if rows else 'No missed red flags yet.'
+        )
         return _chart_payload(labels, datasets, bool(rows), summary)
 
     return _cached_report_data(
@@ -809,11 +807,7 @@ def get_accuracy_by_difficulty(organization_ids, date_from, date_to, difficulty=
         }
         labels = [label for _, label in EmailLab.Difficulty.choices]
         values = [counts.get(key) for key, _ in EmailLab.Difficulty.choices]
-        summary = 'Accuracy by difficulty: ' + ', '.join(
-            f'{label} {counts[key]:g}%'
-            for key, label in EmailLab.Difficulty.choices
-            if counts.get(key) is not None
-        ) + '.'
+        summary = 'Accuracy by difficulty.'
         return _chart_payload(labels, [{'label': 'Accuracy', 'data': values}], bool(rows), summary)
 
     return _cached_report_data(
@@ -894,17 +888,18 @@ def get_points_active(organization_ids, date_from, date_to, difficulty='all', te
             for week, user_id in activity_set:
                 users_by_week.setdefault(_period_label(week), set()).add(user_id)
 
-        labels = sorted(set(points_by_week) | set(users_by_week))
-        points = [points_by_week.get(label, 0) for label in labels]
-        users = [len(users_by_week.get(label, set())) for label in labels]
+        labels = _period_labels(date_from, date_to, 'weekly')
+        points = [points_by_week.get(label) for label in labels]
+        users = [len(users_by_week[label]) if label in users_by_week else None for label in labels]
+        active_weeks = set(points_by_week) | set(users_by_week)
         return _chart_payload(
             labels,
             [
                 {'label': 'Points earned', 'data': points},
                 {'label': 'Active users', 'data': users},
             ],
-            bool(labels),
-            f'Weekly totals: {sum(points)} points earned across {max(users, default=0)} active users at peak.',
+            bool(active_weeks),
+            'Weekly points and active learners for the selected period.',
         )
 
     return _cached_report_data(
@@ -958,6 +953,7 @@ def get_recent_activity(
     ).order_by('-completed_at', '-pk')[:25]:
         correct = attempt.verdict == attempt.lab.correct_verdict
         activity.append({
+            'kind': 'lab', 'object_id': attempt.pk,
             'user_id': attempt.user_id,
             'name': _display_name(attempt.user),
             'item_title': attempt.lab.title,
@@ -970,6 +966,7 @@ def get_recent_activity(
         'user__profile', 'lab',
     ).order_by('-started_at', '-pk')[:25]:
         activity.append({
+            'kind': 'lab', 'object_id': attempt.pk,
             'user_id': attempt.user_id,
             'name': _display_name(attempt.user),
             'item_title': attempt.lab.title,
@@ -983,6 +980,7 @@ def get_recent_activity(
     ).order_by('-submitted_at', '-pk')[:25]:
         correct = attempt.answer == attempt.scenario.kind
         activity.append({
+            'kind': 'practice', 'object_id': attempt.pk,
             'user_id': attempt.user_id,
             'name': _display_name(attempt.user),
             'item_title': attempt.scenario.title,
@@ -998,6 +996,7 @@ def get_recent_activity(
         'membership__user__profile',
     ).order_by('-started_at', '-pk')[:25]:
         activity.append({
+            'kind': 'round', 'object_id': training_round.pk,
             'user_id': training_round.membership.user_id,
             'name': _display_name(training_round.membership.user),
             'item_title': f'Round {training_round.round_number}',
@@ -1016,6 +1015,7 @@ def get_recent_activity(
         'membership__user__profile',
     ).order_by('-completed_at', '-pk')[:25]:
         activity.append({
+            'kind': 'round', 'object_id': training_round.pk,
             'user_id': training_round.membership.user_id,
             'name': _display_name(training_round.membership.user),
             'item_title': f'Round {training_round.round_number}',
@@ -1037,6 +1037,7 @@ def get_report_tables(
     date_to,
     difficulty='all',
     team_id=None,
+    activity_user_ids=None,
 ):
     organization_ids = _normalize_organization_ids(organization_ids)
     memberships = OrganizationMembership.objects.filter(
@@ -1229,6 +1230,9 @@ def get_report_tables(
             date_to,
             difficulty,
             team_id,
-            user_ids=user_ids,
+            user_ids=(
+                [user_id for user_id in user_ids if user_id in set(activity_user_ids)]
+                if activity_user_ids is not None else user_ids
+            ),
         ),
     }
