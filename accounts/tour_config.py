@@ -1,6 +1,6 @@
 """Editable, role-keyed onboarding copy and page targets."""
 
-TOUR_VERSION = '2026-01'
+TOUR_VERSION = '2026-02'
 
 PARTICIPANT_STEPS = [
     {
@@ -17,7 +17,7 @@ PARTICIPANT_STEPS = [
     },
     {
         'page': 'learn', 'target': 'nav-learn', 'title': 'Learn at your pace',
-        'text': 'Explore learning paths and 60 Email Safety Labs, from Easy to Hard. Start with a short lesson or try a lab.',
+        'text': 'Explore learning paths and 30 Email Safety Labs, with 10 each at Easy, Medium, and Hard. Start with a short lesson or try a lab.',
     },
     {
         'page': 'play', 'target': 'play', 'title': 'Practice rounds',

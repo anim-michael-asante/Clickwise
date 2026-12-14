@@ -297,7 +297,12 @@ class EmailLabTests(TestCase):
 
         fixture = Path(__file__).parent / 'fixtures' / 'phishing_labs.json'
         labs = json.loads(fixture.read_text(encoding='utf-8'))
-        self.assertEqual(len(labs), 60)
+        self.assertEqual(len(labs), 30)
+        for difficulty in EmailLab.Difficulty.values:
+            self.assertEqual(
+                sum(lab['difficulty'] == difficulty for lab in labs),
+                10,
+            )
         titles = {lab['slug']: lab['title'] for lab in labs}
         self.assertEqual(titles['hard-invoice-thread-hijack'], 'Re: invoice 318 — revised settlement account')
         self.assertEqual(titles['hard-genuine-vendor-invoice'], 'Invoice with an attachment')
@@ -457,12 +462,38 @@ class EmailLabTests(TestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 403)
 
-    def test_seed_command_is_idempotent_and_loads_sixty_balanced_labs(self):
+    def test_seed_command_is_idempotent_and_loads_ten_labs_per_difficulty(self):
         call_command('load_phishing_labs', verbosity=0)
         call_command('load_phishing_labs', verbosity=0)
-        self.assertEqual(EmailLab.objects.filter(is_builtin=True).count(), 60)
+        self.assertEqual(EmailLab.objects.filter(is_builtin=True, is_active=True).count(), 30)
         for difficulty in EmailLab.Difficulty.values:
-            group = EmailLab.objects.filter(is_builtin=True, difficulty=difficulty)
-            self.assertEqual(group.count(), 20)
-            self.assertEqual(group.filter(is_phishing=True).count(), 15)
-            self.assertEqual(group.filter(is_phishing=False).count(), 5)
+            group = EmailLab.objects.filter(
+                is_builtin=True,
+                is_active=True,
+                difficulty=difficulty,
+            )
+            self.assertEqual(group.count(), 10)
+            self.assertEqual(group.filter(is_phishing=True).count(), 7)
+            self.assertEqual(group.filter(is_phishing=False).count(), 3)
+
+    def test_seed_deactivates_legacy_excess_labs_without_deleting_attempts(self):
+        call_command('load_phishing_labs', verbosity=0)
+        module = LearningModule.objects.get(slug='email-safety-practice')
+        legacy = self.make_lab(
+            'legacy-excess-lab',
+            is_builtin=True,
+            learning_module=module,
+        )
+        EmailLabPathStep.objects.create(
+            path=module.path,
+            lab=legacy,
+            order=31,
+        )
+        legacy_attempt = LabAttempt.objects.create(user=self.user, lab=legacy)
+
+        call_command('load_phishing_labs', verbosity=0)
+
+        legacy.refresh_from_db()
+        self.assertFalse(legacy.is_active)
+        self.assertTrue(LabAttempt.objects.filter(pk=legacy_attempt.pk).exists())
+        self.assertEqual(EmailLab.objects.filter(is_builtin=True, is_active=True).count(), 30)

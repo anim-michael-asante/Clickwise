@@ -54,7 +54,7 @@ and set `DJANGO_DEBUG=true` in the shell before running Django commands.
 
 Email Safety Labs are distinct from scored practice-round scenarios. The
 following command intentionally loads or refreshes the published built-in path,
-module, and 60 fictional labs:
+module, and 30 fictional labs: 10 Easy, 10 Medium, and 10 Hard.
 
 ```powershell
 python manage.py load_phishing_labs

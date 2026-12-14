@@ -1,7 +1,9 @@
 import json
+from collections import Counter
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import Q
 from django.utils.dateparse import parse_datetime
 
 from learn.models import (
@@ -11,7 +13,7 @@ from learn.models import (
 
 
 class Command(BaseCommand):
-    help = 'Load or refresh the 60 built-in phishing awareness email labs.'
+    help = 'Load or refresh 30 built-in phishing awareness email labs.'
 
     def handle(self, *args, **options):
         fixture = Path(__file__).resolve().parents[2] / 'fixtures' / 'phishing_labs.json'
@@ -19,15 +21,20 @@ class Command(BaseCommand):
             records = json.loads(fixture.read_text(encoding='utf-8'))
         except (OSError, json.JSONDecodeError) as exc:
             raise CommandError(f'Could not read lab fixture: {exc}') from exc
-        if len(records) != 60:
-            raise CommandError(f'Expected exactly 60 labs, found {len(records)}.')
+        counts = Counter(row.get('difficulty') for row in records)
+        expected = {difficulty: 10 for difficulty in EmailLab.Difficulty.values}
+        if len(records) != 30 or counts != expected:
+            raise CommandError(
+                'The lab fixture must contain exactly 10 easy, 10 medium, '
+                f'and 10 hard labs; found {dict(counts)}.',
+            )
 
         path, _ = LearningPath.objects.update_or_create(
             slug='email-safety-labs', defaults={
                 'title': 'Email Safety Labs', 'category': 'Email Safety',
                 'description': 'Practise spotting suspicious messages in realistic, fictional inbox scenarios.',
                 'difficulty': LearningPath.Difficulty.EASY,
-                'estimated_minutes': 120, 'display_order': 1, 'is_published': True,
+                'estimated_minutes': 60, 'display_order': 1, 'is_published': True,
             },
         )
         module, _ = LearningModule.objects.update_or_create(
@@ -35,9 +42,22 @@ class Command(BaseCommand):
                 'title': 'Email Safety Practice',
                 'summary': 'A guided collection of safe, fictional email scenarios.',
                 'content': 'Review each message carefully. Look at the sender, wording, links, attachments, and headers before deciding.',
-                'estimated_minutes': 120, 'display_order': 1, 'is_published': True,
+                'estimated_minutes': 60, 'display_order': 1, 'is_published': True,
             },
         )
+        fixture_slugs = [row['slug'] for row in records]
+        legacy_lab_ids = list(
+            EmailLab.objects.filter(is_builtin=True)
+            .filter(Q(learning_module=module) | Q(path_steps__path=path))
+            .exclude(slug__in=fixture_slugs)
+            .values_list('pk', flat=True)
+            .distinct()
+        )
+        if legacy_lab_ids:
+            EmailLab.objects.filter(pk__in=legacy_lab_ids).update(is_active=False)
+        EmailLabPathStep.objects.filter(path=path).exclude(
+            lab__slug__in=fixture_slugs,
+        ).delete()
         loaded = 0
         for order, row in enumerate(records, start=1):
             auth = row.get('auth', ['unknown', 'unknown', 'unknown'])

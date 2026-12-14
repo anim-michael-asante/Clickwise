@@ -488,8 +488,10 @@ Keep key actions usable on narrow screens and provide accessible touch targets.
 - `LearningPath`, `LearningModule`, `EmailLab`, path steps, attempts, links,
   attachments, red flags, and outcomes are database-backed Django models.
   `python manage.py load_phishing_labs` explicitly loads or refreshes the
-  fictional built-in Email Safety Labs path, module, and 60 labs. The command
-  is idempotent. Draft paths/modules and inactive labs are not shown to players.
+  fictional built-in Email Safety Labs path, module, and 30 labs: 10 Easy, 10
+  Medium, and 10 Hard. The command is idempotent and deactivates legacy excess
+  built-in labs without deleting their attempts. Draft paths/modules and
+  inactive labs are not shown to players.
 - Email lab visibility is limited to active global labs and active labs for the
   participant's organization, less labs hidden for that organization. The
   correct verdict and explanation are rendered only after an answer is
