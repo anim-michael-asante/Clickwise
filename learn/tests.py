@@ -342,6 +342,34 @@ class EmailLabTests(TestCase):
         self.assertFalse(wrong.verdict_correct)
         self.assertEqual(wrong.total, 2)
 
+    def test_lab_form_selects_specific_phishing_clues_before_verdict(self):
+        lab = self.make_lab('specific-clue-selection')
+        sender_flag = EmailLabRedFlag.objects.create(
+            lab=lab, code='sender-domain', label='Sender domain does not match',
+            element='sender', explanation='The sending domain is unexpected.',
+        )
+        subject_flag = EmailLabRedFlag.objects.create(
+            lab=lab, code='urgent-subject', label='Urgent subject line',
+            element='subject', explanation='The subject uses pressure.',
+        )
+
+        page = self.client.get(reverse('learn:lab-detail', args=[lab.slug]))
+        self.assertContains(page, 'value="cue:sender-domain"')
+        self.assertLess(page.content.index(b'What made you pause?'), page.content.index(b'What do you think?'))
+
+        attempt = page.context['attempt']
+        response = self.client.post(reverse('learn:lab-submit', args=[lab.slug]), {
+            'verdict': 'phishing',
+            'flag': ['area:sender', 'cue:sender-domain'],
+        }, HTTP_HX_REQUEST='true')
+
+        self.assertEqual(response.status_code, 200)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.flags_found, [sender_flag.code])
+        self.assertEqual(attempt.score, 12)
+        self.assertTrue(attempt.flag_outcomes.get(red_flag=sender_flag).found)
+        self.assertFalse(attempt.flag_outcomes.get(red_flag=subject_flag).found)
+
     def test_answer_is_scored_once_and_feedback_shows_missed_flags(self):
         lab = self.make_lab()
         EmailLabRedFlag.objects.create(lab=lab, code='sender-domain', label='Sender domain', element='sender', explanation='Domain mismatch.')

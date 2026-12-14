@@ -20,15 +20,31 @@ def score_lab_attempt(lab, verdict, selected_elements, hints_used):
     expected_by_element = {}
     for flag in expected:
         expected_by_element.setdefault(flag.element, []).append(flag)
-    selected = frozenset(selected_elements)
-    found = frozenset(
-        flag.code
-        for element in selected
-        for flag in expected_by_element.get(element, ())
-    )
     expected_codes = frozenset(flag.code for flag in expected)
+    selected = frozenset(selected_elements)
+    selected_elements_only = frozenset(
+        value.removeprefix('area:')
+        for value in selected
+        if value in expected_by_element or value.removeprefix('area:') in expected_by_element
+    )
+    explicit_codes = frozenset(
+        value.removeprefix('cue:')
+        for value in selected
+        if value.startswith('cue:')
+    )
+    # Keep the old element-only submission format working for existing attempts
+    # and callers. New form submissions select individual cues explicitly.
+    uses_new_form = any(value.startswith(('cue:', 'area:')) for value in selected)
+    if uses_new_form:
+        found = explicit_codes & expected_codes
+    else:
+        found = frozenset(
+            flag.code
+            for element in selected_elements_only
+            for flag in expected_by_element.get(element, ())
+        )
     missed = expected_codes - found
-    false_elements = selected - frozenset(expected_by_element)
+    false_elements = selected_elements_only - frozenset(expected_by_element)
     verdict_correct = verdict == lab.correct_verdict
     base = lab.points_value if verdict_correct else 0
     score = max(

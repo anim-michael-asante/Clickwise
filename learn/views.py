@@ -280,6 +280,7 @@ def lab_detail(request, slug):
         'lab': public_lab, 'attempt': attempt, 'lab_obj': lab,
         'hint_count': attempt.hints_used, 'page_title': lab.title,
         'flag_choices': EmailLabRedFlag.Element.choices,
+        'red_flag_choices': list(lab.red_flags.all()),
         'verdict_choices': verdict_choices,
     })
     return render(request, 'learn/lab_detail.html', context)
@@ -312,9 +313,16 @@ def lab_submit(request, slug):
     attempt = get_object_or_404(LabAttempt, user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS)
     verdict = request.POST.get('verdict', '')
     selected = request.POST.getlist('flag')
-    allowed = {choice for choice, _ in EmailLabRedFlag.Element.choices}
-    if verdict not in {'phishing', 'legitimate'} or any(item not in allowed for item in selected):
+    allowed_elements = {choice for choice, _ in EmailLabRedFlag.Element.choices}
+    allowed_values = (
+        {f'area:{element}' for element in allowed_elements}
+        | allowed_elements  # accept previously rendered forms during a deploy
+        | {f'cue:{code}' for code in lab.red_flags.values_list('code', flat=True)}
+    )
+    if verdict not in {'phishing', 'legitimate'} or any(item not in allowed_values for item in selected):
         return HttpResponseBadRequest('Invalid answer.')
+    selected = list(dict.fromkeys(selected))
+    uses_new_form = any(value.startswith(('cue:', 'area:')) for value in selected)
     elapsed = max(0, min(3600, int(time.time() - attempt.started_at.timestamp())))
     score = score_lab_attempt(lab, verdict, selected, attempt.hints_used)
     membership = _participant_membership(request.user)
@@ -335,7 +343,13 @@ def lab_submit(request, slug):
             for flag in lab.red_flags.all():
                 LabFlagOutcome.objects.update_or_create(
                     attempt=attempt, red_flag=flag,
-                    defaults={'found': flag.element in selected},
+                    defaults={
+                        'found': (
+                            f'cue:{flag.code}' in selected
+                            if uses_new_form
+                            else flag.element in selected
+                        ),
+                    },
                 )
     except IntegrityError:
         return HttpResponse('This lab attempt has already been submitted. Refresh to try it again.', status=409)
