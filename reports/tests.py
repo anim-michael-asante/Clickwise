@@ -508,8 +508,12 @@ class ReportsChartServiceTests(ReportsTestDataMixin, TestCase):
         datasets = {dataset['label']: dataset['data'] for dataset in daily['datasets']}
         self.assertEqual(datasets['Easy'][today_index], 50.0)
         self.assertEqual(datasets['Hard'][today_index], 0.0)
-        week_start = self.today - timedelta(days=self.today.weekday())
-        self.assertEqual(weekly['labels'], [week_start.isoformat()])
+        week_start = self.date_from - timedelta(days=self.date_from.weekday())
+        expected_week_starts = []
+        while week_start <= self.date_to:
+            expected_week_starts.append(week_start.isoformat())
+            week_start += timedelta(days=7)
+        self.assertEqual(weekly['labels'], expected_week_starts)
 
     def test_attempts_per_lab_include_correct_and_incorrect_counts(self):
         data = get_attempts_by_lab(
