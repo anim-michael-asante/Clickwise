@@ -1,0 +1,134 @@
+<section class="maintenance-admin" id="maintenance-content" aria-labelledby="maintenance-page-title">
+  <header class="maintenance-page-header">
+    <div><p class="eyebrow">Platform operations</p><h1 id="maintenance-page-title">Maintenance</h1>
+      <p>Plan and communicate service downtime for Clickwise participants.</p></div>
+    <div class="maintenance-timezone">
+      <span aria-hidden="true">◷</span><span>Times use {{ site_timezone }}</span>
+      <span class="maintenance-local-time">Your local time: <time data-local-clock>checking…</time></span>
+    </div>
+  </header>
+
+  {% if feedback %}<p class="maintenance-feedback" role="status" aria-live="polite">{{ feedback }}</p>{% endif %}
+  {% if messages %}{% for message in messages %}<p class="maintenance-feedback" role="status">{{ message }}</p>{% endfor %}{% endif %}
+
+  <section class="maintenance-status-card{% if current_window %} is-active{% else %} is-operational{% endif %}" aria-labelledby="maintenance-status-heading">
+    {% if current_window %}
+      <div class="maintenance-status-copy">
+        <div class="maintenance-status-kicker"><span class="maintenance-status-dot" aria-hidden="true"></span><span>Maintenance active</span></div>
+        <h2 id="maintenance-status-heading">{{ current_window.title }}</h2>
+        <p>{{ current_window.message }}</p>
+        <dl class="maintenance-status-details">
+          <div><dt>Started</dt><dd>{{ current_window.start_at }}</dd></div>
+          <div><dt>Scheduled end</dt><dd>{% if current_window.end_at %}{{ current_window.end_at }}{% else %}Open-ended{% endif %}</dd></div>
+          {% if current_window.end_at %}<div><dt>Time remaining</dt><dd data-live-countdown data-end-at="{{ current_window.end_at|date:'c' }}" aria-live="off">Calculating…</dd></div>{% endif %}
+        </dl>
+      </div>
+      <form method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-confirm="End this maintenance window now? Participant access will resume immediately." data-confirm-title="End maintenance now?" data-confirm-impact="Participant access will resume immediately.">
+        {% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ current_window.id }}">
+        <button class="maintenance-button maintenance-button-danger" type="submit"><span aria-hidden="true">■</span> End now</button>
+      </form>
+    {% else %}
+      <div class="maintenance-status-copy">
+        <div class="maintenance-status-kicker"><span class="maintenance-status-dot" aria-hidden="true"></span><span>All systems operational</span></div>
+        <h2 id="maintenance-status-heading">No active maintenance</h2>
+        {% if upcoming_window %}<p>Next window: <strong>{{ upcoming_window.title }}</strong> starts {{ upcoming_window.start_at }}.</p>
+          <p class="maintenance-muted">{{ upcoming_window.message }}</p>
+        {% else %}<p>Participants can use Clickwise normally. Start a window now or schedule one for later.</p>{% endif %}
+      </div>
+      <span class="maintenance-status-icon" aria-hidden="true">✓</span>
+    {% endif %}
+  </section>
+
+  <section class="maintenance-create-card" aria-labelledby="maintenance-create-heading">
+    <header class="maintenance-section-heading"><div><p class="eyebrow">Create a window</p><h2 id="maintenance-create-heading">Prepare maintenance</h2></div>
+      <p>Participants will see a clear notice before and during downtime.</p></header>
+    <div class="maintenance-tabs" role="tablist" aria-label="Maintenance timing">
+      <button type="button" role="tab" id="maintenance-tab-start" aria-controls="maintenance-panel-start" aria-selected="{% if active_tab == 'schedule' %}false{% else %}true{% endif %}" data-maintenance-tab="start">Start now</button>
+      <button type="button" role="tab" id="maintenance-tab-schedule" aria-controls="maintenance-panel-schedule" aria-selected="{% if active_tab == 'schedule' %}true{% else %}false{% endif %}" data-maintenance-tab="schedule">Schedule</button>
+    </div>
+
+    <div class="maintenance-create-layout">
+      <div>
+        <div id="maintenance-panel-start" role="tabpanel" aria-labelledby="maintenance-tab-start" data-maintenance-panel="start"{% if active_tab == 'schedule' %} hidden{% endif %}>
+          <form class="maintenance-form" method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-form data-maintenance-confirm="Start maintenance for all participants now? They will immediately see the maintenance page and will be unable to use the portal." data-confirm-title="Start maintenance now?" data-confirm-impact="Users will see the maintenance page immediately and be unable to use the portal.">
+            {% csrf_token %}<input type="hidden" name="action" value="start">
+            {% if start_form.non_field_errors %}<div class="maintenance-form-errors" role="alert">{{ start_form.non_field_errors }}</div>{% endif %}
+            <div class="maintenance-fields">
+              {% for field in start_form %}<div class="maintenance-field{% if field.errors %} has-error{% endif %}">
+                {{ field.label_tag }}{{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<small class="maintenance-field-error" role="alert"><span aria-hidden="true">!</span> {{ error }}</small>{% endfor %}
+                {% if field.name == 'message' %}<small class="maintenance-character-count"><span data-character-count="{{ field.id_for_label }}">0</span> / 2000 characters</small>{% endif %}
+              </div>{% endfor %}
+            </div>
+            <button class="maintenance-button maintenance-button-primary" type="submit">Start maintenance</button>
+          </form>
+        </div>
+        <div id="maintenance-panel-schedule" role="tabpanel" aria-labelledby="maintenance-tab-schedule" data-maintenance-panel="schedule"{% if active_tab != 'schedule' %} hidden{% endif %}>
+          <form class="maintenance-form" method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-form data-maintenance-confirm="Schedule this maintenance window? Participants will receive a notice before it begins." data-confirm-title="Schedule maintenance?" data-confirm-impact="Participants will see this announcement before the scheduled start time.">
+            {% csrf_token %}<input type="hidden" name="action" value="schedule">
+            {% if form.non_field_errors %}<div class="maintenance-form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="maintenance-fields">
+              {% for field in form %}<div class="maintenance-field{% if field.errors %} has-error{% endif %}">
+                {{ field.label_tag }}{{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<small class="maintenance-field-error" role="alert"><span aria-hidden="true">!</span> {{ error }}</small>{% endfor %}
+                {% if field.name == 'message' %}<small class="maintenance-character-count"><span data-character-count="{{ field.id_for_label }}">0</span> / 2000 characters</small>{% endif %}
+                {% if field.name == 'end_at' %}<small data-maintenance-duration aria-live="polite">Choose a start and end to see the duration.</small>{% endif %}
+              </div>{% endfor %}
+            </div>
+            <button class="maintenance-button maintenance-button-primary" type="submit">Schedule maintenance</button>
+          </form>
+        </div>
+      </div>
+      <aside class="maintenance-preview" aria-labelledby="maintenance-preview-heading">
+        <div class="maintenance-preview-heading"><span aria-hidden="true">◉</span><h3 id="maintenance-preview-heading">Participant preview</h3></div>
+        <div class="maintenance-preview-banner" role="status"><span class="maintenance-preview-mark" aria-hidden="true">i</span><div><strong data-preview-title>Maintenance update</strong><p data-preview-message>We’ll let participants know what to expect.</p></div></div>
+        <p class="maintenance-preview-note">Your message is shown as text. It will not be interpreted as HTML.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="maintenance-history-card" aria-labelledby="maintenance-history-heading">
+    <header class="maintenance-section-heading"><div><p class="eyebrow">Operations log</p><h2 id="maintenance-history-heading">Maintenance history</h2></div>
+      <label class="maintenance-filter">Filter status <select data-maintenance-filter><option value="all">All windows</option>{% for value,label in status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></header>
+    {% if windows %}<div class="maintenance-table-wrap" tabindex="0" aria-label="Maintenance windows">
+      <table class="maintenance-table"><thead><tr><th scope="col">Window</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>{% for window in windows %}<tr data-maintenance-row data-status="{{ window.status }}">
+          <td data-label="Window"><strong>{{ window.title }}</strong><span>{{ window.message|truncatechars:96 }}</span></td>
+          <td data-label="Start"><time datetime="{{ window.start_at|date:'c' }}">{{ window.start_at }}</time></td>
+          <td data-label="End">{% if window.effective_end %}<time datetime="{{ window.effective_end|date:'c' }}">{{ window.effective_end }}</time>{% else %}<span class="maintenance-muted">Open-ended</span>{% endif %}</td>
+          <td data-label="Duration"{% if window.effective_end %} data-duration-start="{{ window.start_at|date:'c' }}" data-duration-end="{{ window.effective_end|date:'c' }}"{% endif %}>{% if window.effective_end %}Calculating…{% elif window.status == 'active' %}Ongoing{% else %}—{% endif %}</td>
+          <td data-label="Status"><span class="maintenance-badge maintenance-badge-{{ window.status }}">{{ window.get_status_display }}</span></td>
+          <td data-label="Actions"><div class="maintenance-row-actions">
+            {% if window.status == 'scheduled' %}
+              <details class="maintenance-row-menu"><summary class="maintenance-icon-button" aria-label="Edit {{ window.title }}" title="Edit window">✎</summary>
+                <div class="maintenance-edit-popover"><h3>Edit scheduled window</h3><form method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator">{% csrf_token %}<input type="hidden" name="action" value="edit"><input type="hidden" name="window_id" value="{{ window.pk }}">
+                  {% for field in window.edit_form %}<div class="maintenance-field{% if field.errors %} has-error{% endif %}">{{ field.label_tag }}{{ field }}{% for error in field.errors %}<small class="maintenance-field-error" role="alert">{{ error }}</small>{% endfor %}</div>{% endfor %}
+                  <button class="maintenance-button maintenance-button-primary" type="submit">Save changes</button></form></div>
+              </details>
+              <form method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-confirm="Cancel the scheduled window ‘{{ window.title }}’? Participants will no longer receive this maintenance notice." data-confirm-title="Cancel scheduled maintenance?" data-confirm-impact="This window will be cancelled and participants will no longer receive this notice.">{% csrf_token %}<input type="hidden" name="window_id" value="{{ window.pk }}"><input type="hidden" name="action" value="cancel"><button class="maintenance-icon-button is-danger" type="submit" aria-label="Cancel {{ window.title }}" title="Cancel window">×</button></form>
+            {% elif window.status == 'active' %}<form method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-confirm="End ‘{{ window.title }}’ now? Participant access will resume immediately." data-confirm-title="End maintenance now?" data-confirm-impact="Participant access will resume immediately.">{% csrf_token %}<input type="hidden" name="window_id" value="{{ window.pk }}"><input type="hidden" name="action" value="end"><button class="maintenance-icon-button is-danger" type="submit" aria-label="End {{ window.title }}" title="End now">■</button></form>
+            {% else %}<details class="maintenance-row-menu"><summary class="maintenance-icon-button" aria-label="View details for {{ window.title }}" title="View details">i</summary><div class="maintenance-edit-popover"><h3>{{ window.title }}</h3><p>{{ window.message }}</p><p>{{ window.start_at }} – {{ window.effective_end|default:'Open ended' }}</p></div></details>{% endif %}
+          </div></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+      {% if windows_page.has_other_pages %}<nav class="maintenance-pagination" aria-label="Maintenance history pages">{% if windows_page.has_previous %}<a href="?windows_page={{ windows_page.previous_page_number }}" aria-label="Previous page">Previous</a>{% endif %}<span>Page {{ windows_page.number }} of {{ windows_page.paginator.num_pages }}</span>{% if windows_page.has_next %}<a href="?windows_page={{ windows_page.next_page_number }}" aria-label="Next page">Next</a>{% endif %}</nav>{% endif %}
+    {% else %}<div class="maintenance-empty-state"><span aria-hidden="true">◷</span><h3>No maintenance windows yet</h3><p>Start a window now or schedule one when you need to plan downtime.</p><button type="button" class="maintenance-text-button" data-maintenance-go-to-create>Set up a window</button></div>{% endif %}
+  </section>
+
+  <details class="maintenance-audit-card" open>
+    <summary><span><span class="eyebrow">Accountability</span><strong>Audit history</strong></span><span class="maintenance-audit-count">{{ audit_events|length }} events</span></summary>
+    {% if audit_events %}<ol class="maintenance-audit-list">{% for event in audit_events %}<li><span class="maintenance-audit-dot" aria-hidden="true"></span><div><strong>{{ event.get_action_display }}{% if event.window %}: {{ event.window.title }}{% endif %}</strong><span>{{ event.actor|default:'System' }} · {{ event.occurred_at }}</span><small>IP {{ event.ip_address|default:'Not recorded' }}</small></div></li>{% endfor %}</ol>
+    {% else %}<div class="maintenance-empty-state maintenance-empty-compact"><span aria-hidden="true">⌁</span><h3>No audit events yet</h3><p>Changes to maintenance windows will appear here.</p></div>{% endif %}
+  </details>
+
+  <div class="maintenance-request-indicator htmx-indicator" id="maintenance-indicator" role="status"><span class="maintenance-spinner" aria-hidden="true"></span>Saving maintenance changes…</div>
+
+  <dialog class="maintenance-confirm-dialog" data-maintenance-dialog aria-labelledby="maintenance-dialog-title" aria-describedby="maintenance-dialog-impact">
+    <form method="dialog"><button class="maintenance-dialog-close" aria-label="Close confirmation">×</button></form>
+    <span class="maintenance-dialog-icon" aria-hidden="true">!</span><h2 id="maintenance-dialog-title">Confirm maintenance change</h2><p data-dialog-impact id="maintenance-dialog-impact"></p>
+    <div class="maintenance-dialog-actions"><button type="button" class="maintenance-button maintenance-button-secondary" data-dialog-cancel>Go back</button><button type="button" class="maintenance-button maintenance-button-danger" data-dialog-confirm>Confirm</button></div>
+  </dialog>
+</section>

@@ -36,7 +36,7 @@ class StartNowForm(forms.Form):
     title = forms.CharField(max_length=160)
     message = forms.CharField(
         max_length=2000,
-        widget=forms.Textarea(attrs={'rows': 4}),
+        widget=forms.Textarea(attrs={'rows': 4, 'maxlength': 2000}),
     )
     end_at = forms.DateTimeField(
         required=False,

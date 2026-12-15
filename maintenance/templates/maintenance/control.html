@@ -1,18 +1,11 @@
 {% extends "game/base_app.html" %}
-{% block title %}Maintenance controls | Clickwise{% endblock %}
-{% block content %}<main class="page-content maintenance-admin">
-  <h1>Maintenance controls</h1><p>Times use {{ site_timezone }}.</p>
-  {% if current_window %}<section><h2>Active: {{ current_window.title }}</h2><p>{{ current_window.message }}</p>
-    <form method="post" data-confirm-submit="End maintenance now?">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ current_window.id }}"><button type="submit">End now</button></form></section>{% endif %}
-  {% if upcoming_window %}<p>Next scheduled: {{ upcoming_window.title }} at {{ upcoming_window.start_at }}.</p>{% endif %}
-  <div class="maintenance-forms">
-    <section><h2>Start now</h2><form method="post" data-confirm-submit="Start maintenance for all participants now?">{% csrf_token %}<input type="hidden" name="action" value="start">{{ start_form.as_p }}<button type="submit">Start maintenance</button></form></section>
-    <section><h2>Schedule maintenance</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="schedule">{{ form.as_p }}<button type="submit">Schedule</button></form></section>
-  </div>
-  <h2>Maintenance history</h2><table><thead><tr><th>Window</th><th>Start</th><th>End</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-  {% for window in windows %}<tr><td>{{ window.title }}</td><td>{{ window.start_at }}</td><td>{{ window.effective_end|default:'Open ended' }}</td><td>{{ window.get_status_display }}</td><td>
-  {% if window.status == 'scheduled' %}<form method="post" data-confirm-submit="Cancel this scheduled maintenance window?">{% csrf_token %}<input type="hidden" name="window_id" value="{{ window.pk }}"><button name="action" value="cancel">Cancel</button></form>
-  <details><summary>Edit</summary><form method="post">{% csrf_token %}<input type="hidden" name="window_id" value="{{ window.pk }}"><input type="hidden" name="action" value="edit">{{ window.edit_form.as_p }}<button type="submit">Save changes</button></form></details>{% endif %}
-  </td></tr>{% empty %}<tr><td colspan="5">No maintenance windows.</td></tr>{% endfor %}</tbody></table>
-  <h2>Audit history</h2><ul>{% for event in audit_events %}<li>{{ event.occurred_at }} — {{ event.get_action_display }}{% if event.window %}: {{ event.window.title }}{% endif %}{% if event.actor %} by {{ event.actor }}{% endif %}</li>{% endfor %}</ul>
-</main>{% endblock %}
+{% load static %}
+{% block title %}Maintenance | Clickwise{% endblock %}
+{% block content %}
+  {% include 'maintenance/_control_content.html' %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/htmx-config.js' %}" defer></script>
+  <script src="{% static 'js/maintenance-controls.js' %}" defer></script>
+{% endblock %}
