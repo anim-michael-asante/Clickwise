@@ -1,6 +1,12 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+
+
+class SecurityConfigurationTests(TestCase):
+    def test_hsts_subdomain_coverage_is_enabled(self):
+        self.assertTrue(settings.SECURE_HSTS_INCLUDE_SUBDOMAINS)
 
 
 class AuthPageRouteTests(TestCase):

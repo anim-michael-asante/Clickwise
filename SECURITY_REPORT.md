@@ -55,8 +55,7 @@ No directly exploitable authorization, injection, XSS, CSRF, upload, redirect, o
 
 ## Configuration and other review notes
 
-- `manage.py check --deploy` with production-like settings and the local configured secret reported `security.W005` (HSTS does not include subdomains) and `security.W021` (HSTS preload is disabled). `SECURE_HSTS_SECONDS`, HTTPS redirect, secure session/CSRF cookies, CSP, clickjacking protection, content-type sniffing protection, and referrer policy are configured for non-debug deployments.
-- HSTS subdomain inclusion/preload was not enabled. Enabling it can affect every subdomain and requires confirmation that all subdomains are HTTPS-only. The deployment domain and subdomain inventory were not provided.
+- `manage.py check --deploy` initially reported `security.W005` (HSTS did not include subdomains) and `security.W021` (HSTS preload is disabled). After confirmation that every production subdomain is HTTPS-only, `SECURE_HSTS_INCLUDE_SUBDOMAINS` is enabled for non-debug deployments. HSTS preload remains disabled pending review of browser preload requirements and the exact production domain.
 - The local ignored `.env` sets `DEBUG=True`, which produced expected development warnings in `check --deploy`. It is not tracked by Git. Production settings require `DJANGO_DEBUG=false`, an explicit secret, allowed hosts, Redis, and SMTP configuration.
 - The local secret value was not printed or copied. A gitleaks/trufflehog scan was unavailable, so absence of secrets across all Git history is unverified.
 - A scan of the entire local virtual environment found five advisories in `mcp` 1.29.0 and one in `wcmatch` 8.5.2. These are not application requirements; Semgrep 1.189.0 pins these versions. Attempts to update them caused dependency conflicts, so the tool environment was restored to a consistent state. `pip` was upgraded to 26.2. `pip check` reports no broken requirements.
@@ -66,14 +65,15 @@ No directly exploitable authorization, injection, XSS, CSRF, upload, redirect, o
 ## Changes made
 
 - `security: upgrade Django to 6.1.4` — update the pinned framework release to include fixes for the seven advisories above.
+- `security: include confirmed HTTPS subdomains in HSTS` — enable HSTS subdomain coverage based on the confirmed deployment constraint and add a configuration regression test.
 - `security: document audit findings and verification limits` — add this report so the result and remaining verification steps are reviewable.
 
 ## Verification
 
-- Full application test suite: **116 tests passed** on Django 6.1.4.
+- Full application test suite: **117 tests passed** on Django 6.1.4, including the HSTS subdomain configuration test.
 - `pip-audit -r requirements.txt --disable-pip --no-deps` after the pin update: **no known vulnerabilities found** among the direct pinned requirements. `--no-deps` means the transitive dependency tree was not included.
 - `pip-audit --local`: **six known vulnerabilities** in the local Semgrep dependencies `mcp` and `wcmatch`; these are not declared in the deployed application requirements.
-- `manage.py check --deploy` with production-like environment values: two warnings, `W005` and `W021`, described above. The actual configured local secret passed the weak-key check.
+- `manage.py check --deploy` with production-like environment values after remediation: one warning, `W021` (HSTS preload disabled). The actual configured local secret passed the weak-key check.
 - `manage.py check --deploy` under the local `.env`: five warnings, including `DEBUG=True`, expected for the local development configuration.
 - Bandit: run did not complete in the available environment; no scan result is claimed.
 - Semgrep: could not initialize its Windows certificate store; no scan result is claimed.
@@ -85,6 +85,6 @@ No directly exploitable authorization, injection, XSS, CSRF, upload, redirect, o
 1. Use a Semgrep release compatible with patched MCP/glob libraries, rerun Semgrep, and update its tool dependencies without introducing conflicts. The local Semgrep tool environment has six unremediated advisories.
 2. Run a transitive application dependency audit in CI.
 3. Run Bandit and gitleaks or trufflehog in a compatible CI runner; inspect and triage their findings.
-4. Confirm whether every subdomain is HTTPS-only before setting `SECURE_HSTS_INCLUDE_SUBDOMAINS=True`. Consider preload only after reviewing all domain behavior and preload requirements.
+4. Consider HSTS preload only after reviewing the production domain and browser preload requirements.
 5. Add continuous dependency advisory checks, secret scanning in CI and Git history, and periodic penetration testing of tenant boundaries and account recovery.
 6. Confirm the production reverse proxy replaces untrusted forwarded headers and that `DJANGO_DEBUG=false` is enforced in the deployed environment.
