@@ -3,4 +3,4 @@
 {% block status_code %}503 · SCHEDULED MAINTENANCE{% endblock %}
 {% block heading %}Clickwise is temporarily unavailable{% endblock %}
 {% block message %}{{ maintenance_window.message }}{% if maintenance_window.end_at %} Expected to be available again at {{ maintenance_window.end_at }} ({{ maintenance_site_timezone }}).{% else %} We will be back as soon as maintenance is complete.{% endif %} Your account session is still active.{% endblock %}
-{% block primary_action %}<a class="status-button status-button-primary" href="{% url 'login' %}">Back to login</a>{% endblock %}
+{% block primary_action %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="status-button status-button-primary" type="submit">Sign out and go to login</button></form>{% endblock %}
