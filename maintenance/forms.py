@@ -12,15 +12,17 @@ class SiteDateTimeInput(forms.DateTimeInput):
 
 class MaintenanceWindowForm(forms.ModelForm):
     start_at = forms.DateTimeField(
+        label='Start time',
         input_formats=('%Y-%m-%dT%H:%M',),
         widget=SiteDateTimeInput(),
-        help_text='Enter this time in the site timezone shown above.',
+        help_text='',
     )
     end_at = forms.DateTimeField(
+        label='End time (optional)',
         required=False,
         input_formats=('%Y-%m-%dT%H:%M',),
         widget=SiteDateTimeInput(),
-        help_text='Leave blank for open-ended maintenance.',
+        help_text='Optional. Leave blank for open-ended maintenance.',
     )
 
     class Meta:
@@ -39,6 +41,7 @@ class StartNowForm(forms.Form):
         widget=forms.Textarea(attrs={'rows': 4, 'maxlength': 2000}),
     )
     end_at = forms.DateTimeField(
+        label='End time (optional)',
         required=False,
         input_formats=('%Y-%m-%dT%H:%M',),
         widget=SiteDateTimeInput(),

@@ -4,30 +4,6 @@
     page._maintenanceIntervals?.forEach(window.clearInterval);
     page._maintenanceIntervals = [];
     page.dataset.controlsReady = 'true';
-    const tabs = [...page.querySelectorAll('[data-maintenance-tab]')];
-    const panels = [...page.querySelectorAll('[data-maintenance-panel]')];
-    const activateTab = (name, focus = false) => {
-      tabs.forEach((tab) => {
-        const selected = tab.dataset.maintenanceTab === name;
-        tab.setAttribute('aria-selected', String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-        if (selected && focus) tab.focus();
-      });
-      panels.forEach((panel) => { panel.hidden = panel.dataset.maintenancePanel !== name; });
-      updatePreview();
-    };
-    tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => activateTab(tab.dataset.maintenanceTab));
-      tab.addEventListener('keydown', (event) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
-        activateTab(tabs[next].dataset.maintenanceTab, true);
-      });
-    });
-    tabs.forEach((tab) => { tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1; });
-
     page.querySelectorAll('[data-character-count]').forEach((counter) => {
       const input = page.querySelector(`#${CSS.escape(counter.dataset.characterCount)}`);
       if (!input) return;
@@ -37,27 +13,56 @@
     });
 
     const updatePreview = () => {
-      const panel = page.querySelector('[data-maintenance-panel]:not([hidden])');
-      const titleInput = panel?.querySelector('input[name="title"]');
-      const messageInput = panel?.querySelector('textarea[name="message"]');
+      const scheduleForm = page.querySelector('[data-schedule-form]');
+      const titleInput = scheduleForm?.querySelector('input[name="title"]');
+      const messageInput = scheduleForm?.querySelector('textarea[name="message"]');
       const previewTitle = page.querySelector('[data-preview-title]');
       const previewMessage = page.querySelector('[data-preview-message]');
-      if (previewTitle) previewTitle.textContent = titleInput?.value.trim() || 'Maintenance update';
-      if (previewMessage) previewMessage.textContent = messageInput?.value.trim() || 'We’ll let participants know what to expect.';
+      if (previewTitle) previewTitle.textContent = titleInput?.value.trim() || 'Title';
+      if (previewMessage) previewMessage.textContent = messageInput?.value.trim() || 'Title and message appear here.';
     };
-    page.querySelectorAll('[data-maintenance-panel] input[name="title"], [data-maintenance-panel] textarea[name="message"]').forEach((input) => input.addEventListener('input', updatePreview));
+    page.querySelectorAll('[data-schedule-form] input[name="title"], [data-schedule-form] textarea[name="message"]').forEach((input) => input.addEventListener('input', updatePreview));
     updatePreview();
 
     const scheduleStart = page.querySelector('#id_schedule_start_at');
     const scheduleEnd = page.querySelector('#id_schedule_end_at');
     const duration = page.querySelector('[data-maintenance-duration]');
+    const parseSiteDateTime = (value, timeZone) => {
+      const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      if (!match) return null;
+      const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
+      let epoch = target;
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      });
+      for (let i = 0; i < 4; i += 1) {
+        const parts = Object.fromEntries(formatter.formatToParts(new Date(epoch)).map((part) => [part.type, part.value]));
+        const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+        const adjustment = target - represented;
+        epoch += adjustment;
+        if (!adjustment) break;
+      }
+      return new Date(epoch);
+    };
+    const localTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const updateLocalEquivalents = () => page.querySelectorAll('[data-local-equivalent-for]').forEach((helper) => {
+      const input = document.getElementById(helper.dataset.localEquivalentFor);
+      const converted = input?.value && parseSiteDateTime(input.value, page.dataset.siteTimezone || 'UTC');
+      helper.textContent = converted ? `Your local time: ${localTime.format(converted)}` : 'Your local time: enter a time to convert.';
+    });
+    page.querySelectorAll('[data-local-equivalent-for]').forEach((helper) => {
+      document.getElementById(helper.dataset.localEquivalentFor)?.addEventListener('input', updateLocalEquivalents);
+    });
+    updateLocalEquivalents();
     const updateDuration = () => {
       if (!duration || !scheduleStart?.value || !scheduleEnd?.value) {
         if (duration) duration.textContent = 'Choose a start and end to see the duration.';
         return;
       }
-      const parseSiteDateTime = (value) => Date.parse(`${value}:00Z`);
-      const minutes = Math.round((parseSiteDateTime(scheduleEnd.value) - parseSiteDateTime(scheduleStart.value)) / 60000);
+      const start = parseSiteDateTime(scheduleStart.value, page.dataset.siteTimezone || 'UTC');
+      const end = parseSiteDateTime(scheduleEnd.value, page.dataset.siteTimezone || 'UTC');
+      const minutes = Math.round((end - start) / 60000);
       if (minutes <= 0) {
         duration.textContent = 'End time must be after the start time.';
         duration.dataset.invalid = 'true';
@@ -79,15 +84,6 @@
       cell.textContent = `${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60}m`;
     });
 
-    const clock = page.querySelector('[data-local-clock]');
-    if (clock) {
-      const localTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-      const updateClock = () => { clock.textContent = localTime.format(new Date()); };
-      updateClock();
-      page._maintenanceIntervals.push(window.setInterval(updateClock, 30000));
-      page.querySelector('.maintenance-timezone')?.setAttribute('title', `Your browser timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
-    }
-
     const updateCountdowns = () => page.querySelectorAll('[data-live-countdown]').forEach((node) => {
       const seconds = Math.max(0, Math.floor((Date.parse(node.dataset.endAt) - Date.now()) / 1000));
       if (!Number.isFinite(seconds)) return;
@@ -102,12 +98,6 @@
     filter?.addEventListener('change', () => page.querySelectorAll('[data-maintenance-row]').forEach((row) => {
       row.hidden = filter.value !== 'all' && row.dataset.status !== filter.value;
     }));
-
-    page.querySelector('[data-maintenance-go-to-create]')?.addEventListener('click', () => {
-      page.querySelector('.maintenance-create-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      activateTab('start');
-      page.querySelector('#id_start_title')?.focus({ preventScroll: true });
-    });
 
     const dialog = page.querySelector('[data-maintenance-dialog]');
     const dialogTitle = dialog?.querySelector('#maintenance-dialog-title');
