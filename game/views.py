@@ -1372,6 +1372,7 @@ def _participants_page(request, organization, edit_forms=None):
     teams = list(Team.objects.filter(organization=organization).order_by('name', 'pk')) if organization else []
     memberships = []
     points_by_membership = {}
+    lab_points_by_user = {}
     if organization:
         memberships = list(
             OrganizationMembership.objects.filter(
@@ -1395,6 +1396,18 @@ def _participants_page(request, organization, edit_forms=None):
                 .annotate(points=Count('pk', filter=Q(answer=F('scenario__kind'))))
                 .values_list('training_round__membership_id', 'points')
             )
+            from learn.models import LabAttempt
+
+            lab_points_by_user = dict(
+                LabAttempt.objects.filter(
+                    user_id__in=[membership.user_id for membership in memberships],
+                    organization=organization,
+                    is_scored=True,
+                )
+                .values('user_id')
+                .annotate(points=Sum('score'))
+                .values_list('user_id', 'points')
+            )
 
     rows = []
     edit_forms = edit_forms or {}
@@ -1413,7 +1426,10 @@ def _participants_page(request, organization, edit_forms=None):
                     assignment.team.name
                     for assignment in membership.team_assignments.all()
                 ],
-                'points': points_by_membership.get(membership.pk, 0),
+                'points': (
+                    points_by_membership.get(membership.pk, 0)
+                    + lab_points_by_user.get(membership.user_id, 0)
+                ),
             })
     elif request.user.is_superuser:
         users = User._default_manager.filter(

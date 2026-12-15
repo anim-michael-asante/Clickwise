@@ -9,6 +9,8 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from learn.models import EmailLab, LabAttempt
+
 from .views import staff_required
 from .models import (
     AttemptRedFlag,
@@ -214,6 +216,114 @@ class DashboardStaffAccessTests(TestCase):
         response = staff_required(protected_view)(request)
 
         self.assertEqual(response.status_code, 200)
+
+
+class ParticipantPointsTests(TestCase):
+    def test_participants_page_includes_organization_scoped_lab_points(self):
+        user_model = get_user_model()
+        admin = user_model.objects.create_user(
+            username='points_admin',
+            password='test-only-password',
+            is_staff=True,
+        )
+        participant = user_model.objects.create_user(
+            username='points_participant',
+            password='test-only-password',
+        )
+        plan = Plan.objects.get(code='free')
+        organization = Organization.objects.create(
+            name='Points Workspace',
+            plan=plan,
+            created_by=admin,
+        )
+        other_organization = Organization.objects.create(
+            name='Other Points Workspace',
+            plan=plan,
+            created_by=admin,
+        )
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=admin,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        membership = OrganizationMembership.objects.create(
+            organization=organization,
+            user=participant,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        category = ScenarioCategory.objects.create(
+            organization=organization,
+            name='Practice',
+        )
+        scenario = Scenario.objects.create(
+            organization=organization,
+            category=category,
+            created_by=admin,
+            title='Correct practice answer',
+            kind=Scenario.Kind.PHISHING,
+        )
+        training_round = TrainingRound.objects.create(
+            membership=membership,
+            round_number=1,
+        )
+        ScenarioAttempt.objects.create(
+            training_round=training_round,
+            user=participant,
+            scenario=scenario,
+            answer=ScenarioAttempt.Answer.PHISHING,
+            response_time_ms=1000,
+        )
+        lab = EmailLab.objects.create(
+            slug='points-workspace-lab',
+            title='Points workspace lab',
+            difficulty=EmailLab.Difficulty.EASY,
+            is_phishing=True,
+            category='Account notices',
+            sender_name='Support team',
+            sender_email='support@example.test',
+            subject='Review your account',
+            body_html='<p>Review the message.</p>',
+            correct_verdict='phishing',
+            explanation='Check the sender.',
+            safe_action='Verify through a trusted channel.',
+        )
+        other_lab = EmailLab.objects.create(
+            slug='other-points-workspace-lab',
+            title='Other points workspace lab',
+            difficulty=EmailLab.Difficulty.EASY,
+            is_phishing=True,
+            category='Account notices',
+            sender_name='Support team',
+            sender_email='support@example.test',
+            subject='Review your account',
+            body_html='<p>Review the message.</p>',
+            correct_verdict='phishing',
+            explanation='Check the sender.',
+            safe_action='Verify through a trusted channel.',
+        )
+        LabAttempt.objects.create(
+            user=participant,
+            lab=lab,
+            organization=organization,
+            score=12,
+            status=LabAttempt.Status.COMPLETED,
+            is_scored=True,
+        )
+        LabAttempt.objects.create(
+            user=participant,
+            lab=other_lab,
+            organization=other_organization,
+            score=50,
+            status=LabAttempt.Status.COMPLETED,
+            is_scored=True,
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse('game:participants'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['participant_rows'][0]['points'], 13)
+        self.assertContains(response, 'correct practice answers and points earned in completed labs')
 
 
 class ParticipantPracticeFlowTests(TestCase):
