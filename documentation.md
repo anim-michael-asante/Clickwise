@@ -185,9 +185,9 @@ configured SMTP backend outside DEBUG.
   flow for joining a team with a code is not implemented yet.
 - When a staff account has no workspace, the dashboard shows the workspace
   setup flow without an empty league-table panel.
-- Platform superusers can toggle persistent site-wide maintenance mode from
-  the dashboard. Non-staff routes receive the branded 503 maintenance page;
-  staff and static assets remain available so operators can restore access.
+- Platform superusers can manage immediate and scheduled site-wide maintenance
+  windows at `/maintenance/`. Participants receive notices and a 503 while a
+  window is active; operations have audit history and in-app notifications.
 - Loading states, inline validation, keyboard focus, disabled styles,
   reduced-motion behavior, and mobile sidebar navigation are included.
 - The sidebar becomes an off-canvas drawer below 1024px. Dashboard layout checks

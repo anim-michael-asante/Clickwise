@@ -16,6 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
+from django.http import HttpResponse
 from django.urls import include, path
 
 from accounts.views import (
@@ -58,6 +59,8 @@ urlpatterns = [
         name='password_reset_complete',
     ),
     path('admin-panel/reports/', include('reports.urls')),
+    path('maintenance/', include('maintenance.urls')),
+    path('health/', lambda request: HttpResponse('ok'), name='health'),
     path('dashboard/', include('game.urls')),
     path('learn/', include('learn.urls')),
     path('admin/', admin.site.urls),

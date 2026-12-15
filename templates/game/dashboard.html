@@ -6,16 +6,7 @@
 {% block content %}
 <div class="dashboard-page">
   <div class="dashboard-content" data-dashboard-content>
-    {% if site_configuration %}
-      <section class="maintenance-control{% if site_configuration.maintenance_mode %} is-active{% endif %}" aria-labelledby="maintenance-heading">
-        <div><p class="eyebrow">Platform controls</p><h2 id="maintenance-heading">{% if site_configuration.maintenance_mode %}Maintenance mode is on{% else %}Maintenance mode is off{% endif %}</h2>
-          <p>{% if site_configuration.maintenance_mode %}Player access is paused. Staff can still use the dashboard.{% else %}Enable this to temporarily pause access for all players.{% endif %}</p>
-        </div>
-        <form method="post" action="{% url 'game:maintenance-toggle' %}"{% if not site_configuration.maintenance_mode %} data-confirm-submit="Enable maintenance mode for all players? Their pages will show the maintenance screen until you turn it off."{% endif %}>
-          {% csrf_token %}<button class="{% if site_configuration.maintenance_mode %}secondary-button{% else %}primary-button{% endif %}" type="submit">{% if site_configuration.maintenance_mode %}Turn maintenance off{% else %}Enable maintenance mode{% endif %}</button>
-        </form>
-      </section>
-    {% endif %}
+    {% if user.is_superuser %}<p><a class="primary-button" href="{% url 'maintenance:control' %}">Maintenance controls</a></p>{% endif %}
     <section class="stat-grid" data-tour="admin-dashboard" aria-label="Key account metrics">
       <article class="stat-card stat-card-participants" data-tour="admin-participants" data-stat-card data-stat-value="{{ stats.total_users }}" data-zero-label="No users yet">
         <div class="stat-card-heading">

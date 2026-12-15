@@ -1,0 +1,9 @@
+{% if maintenance_window and not user.is_superuser %}<aside class="maintenance-notice" role="status" data-maintenance-window="{{ maintenance_window.id }}" data-maintenance-updated="{{ maintenance_window.updated_at|date:'c' }}">
+  <button type="button" class="maintenance-dismiss" aria-label="Dismiss notice">×</button>
+  <strong>Maintenance in progress</strong>
+  <span>{{ maintenance_window.title }}: {{ maintenance_window.message }}</span>
+  {% if maintenance_window.end_at %}<span data-maintenance-countdown data-end-at="{{ maintenance_window.end_at|date:'c' }}"></span>{% endif %}
+</aside>{% elif upcoming_window %}<aside class="maintenance-notice" role="status" data-maintenance-window="{{ upcoming_window.id }}" data-maintenance-updated="{{ upcoming_window.updated_at|date:'c' }}">
+  <button type="button" class="maintenance-dismiss" aria-label="Dismiss notice">×</button>
+  <strong>Upcoming maintenance</strong><span>{{ upcoming_window.title }} starts {{ upcoming_window.start_at }} ({{ maintenance_site_timezone }}).</span>
+</aside>{% else %}<span></span>{% endif %}

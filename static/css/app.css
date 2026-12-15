@@ -2250,3 +2250,9 @@ select:disabled {
   }
 }
 @media (max-width: 600px) { .maintenance-control { align-items: flex-start; flex-direction: column; } .maintenance-control form, .maintenance-control button { width: 100%; } }
+/* Maintenance status and operations controls */
+.maintenance-notice{position:relative;display:flex;gap:.75rem;align-items:center;margin:.75rem 1.25rem;padding:1rem 3rem 1rem 1.25rem;border:1px solid #f0c36d;border-radius:.75rem;background:#fff8e8;color:#3b2a09}
+.maintenance-dismiss{position:absolute;right:.6rem;top:.5rem;border:0;background:transparent;font-size:1.4rem;cursor:pointer}
+.maintenance-forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem}
+.maintenance-forms section,.maintenance-admin section{padding:1rem;border:1px solid #dce5ed;border-radius:.75rem}
+.maintenance-admin table{width:100%;border-collapse:collapse}.maintenance-admin th,.maintenance-admin td{padding:.65rem;border-bottom:1px solid #dce5ed;text-align:left}

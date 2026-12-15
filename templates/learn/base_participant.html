@@ -14,7 +14,7 @@
   {% block page_styles %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/participant.css' %}?v=participant-mobile-9">
 </head>
-<body class="participant-body" id="top" data-idle-timeout-seconds="900">
+<body class="participant-body" id="top" data-idle-timeout-seconds="900" data-maintenance-status-url="{% url 'maintenance:status' %}">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="participant-header">
    <div class="participant-header-inner">
@@ -32,7 +32,7 @@
       <button class="header-icon-button search-trigger" type="button" aria-label="Search learning paths" data-search-trigger>{% lucide 'search' %}</button>
       <div class="notification-wrap">
         <button class="header-icon-button notification-trigger" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="participant-notifications" data-notification-trigger>{% lucide 'bell' %}<span class="notification-dot" aria-hidden="true"></span></button>
-        <div class="notification-popover" id="participant-notifications" hidden data-notification-popover><strong>All caught up</strong><p>You have no new notifications.</p></div>
+        <div class="notification-popover" id="participant-notifications" hidden data-notification-popover><strong>Notifications{% if maintenance_unread_count %} ({{ maintenance_unread_count }}){% endif %}</strong>{% for notification in maintenance_notifications %}<p>{{ notification.get_event_display }}: {{ notification.window.title }} — {{ notification.created_at }}</p>{% empty %}<p>No notifications.</p>{% endfor %}{% if maintenance_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button type="submit">Mark all as read</button></form>{% endif %}</div>
       </div>
       <span class="stat-chip points-chip" aria-label="{{ participant_points|default_if_none:0 }} points">{% lucide 'star' %}<strong id="participant-points">{{ participant_points|default_if_none:0 }}</strong></span>
       <span class="stat-chip streak-chip" aria-label="{{ participant_streak|default_if_none:0 }} day streak">{% lucide 'flame' %}<strong id="participant-streak">{{ participant_streak|default_if_none:0 }}</strong></span>
@@ -53,6 +53,7 @@
   {% if tour_bootstrap %}{% include 'accounts/tour.html' %}{% endif %}
   {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<p class="toast-message" role="status">{{ message }}</p>{% endfor %}</div>{% endif %}
   <main id="main-content" class="participant-main">
+    <div id="maintenance-live-notice">{% include 'maintenance/notice.html' %}</div>
     {% block participant_content %}{% endblock %}
   </main>
   <footer class="participant-footer">

@@ -109,6 +109,7 @@ INSTALLED_APPS = [
     'game.apps.GameConfig',
     'learn.apps.LearnConfig',
     'reports.apps.ReportsConfig',
+    'maintenance.apps.MaintenanceConfig',
 ]
 
 MIDDLEWARE = [
@@ -119,7 +120,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'config.middleware.PlayerMaintenanceModeMiddleware',
+    'maintenance.middleware.MaintenanceModeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'config.middleware.IdleSessionTimeoutMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -152,6 +153,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'accounts.context_processors.onboarding_tour',
+                'maintenance.context_processors.maintenance_context',
             ],
         },
     },
@@ -209,6 +211,10 @@ USE_I18N = True
 
 USE_TZ = True
 
+MAINTENANCE_NOTICE_LEAD_TIME = timedelta(hours=24)
+MAINTENANCE_CACHE_TTL_SECONDS = 20
+MAINTENANCE_POLL_LIMIT = 60
+
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
@@ -229,6 +235,7 @@ CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG
 SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'

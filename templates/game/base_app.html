@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}?v=dashboard-maintenance-2">
   {% block head %}{% endblock %}
 </head>
-<body data-idle-timeout-seconds="900">
+<body data-idle-timeout-seconds="900" data-maintenance-status-url="{% url 'maintenance:status' %}">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Close navigation" hidden></button>
 
@@ -103,8 +103,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
           </button>
           <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
-            <h2>Notifications</h2>
-            <p>Notifications are not available yet.</p>
+            <h2>Notifications{% if maintenance_unread_count %} ({{ maintenance_unread_count }}){% endif %}</h2>
+            {% for notification in maintenance_notifications %}<p>{{ notification.get_event_display }}: {{ notification.window.title }} ({{ notification.created_at }})</p>{% empty %}<p>No notifications.</p>{% endfor %}
+            {% if maintenance_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button type="submit">Mark all as read</button></form>{% endif %}
           </section>
         </div>
 
@@ -115,6 +116,8 @@
     </header>
 
     <main class="main-content" id="main-content">
+      {% if user.is_superuser and maintenance_current_window %}<aside class="maintenance-notice" role="status"><strong>Maintenance is active:</strong> {{ maintenance_current_window.title }}<form method="post" action="{% url 'maintenance:control' %}" data-confirm-submit="End maintenance now?">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ maintenance_current_window.id }}"><button type="submit">End now</button></form></aside>{% endif %}
+      <div id="maintenance-live-notice">{% include 'maintenance/notice.html' %}</div>
       {% block content %}{% endblock %}
     </main>
     <div class="toast-region" aria-live="polite" aria-atomic="true"></div>
@@ -122,6 +125,7 @@
 
   <script src="{% static 'js/app.js' %}?v=dashboard-maintenance-3" defer></script>
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
+  <script src="{% static 'js/maintenance.js' %}" defer></script>
   {% block scripts %}{% endblock %}
   {% if tour_bootstrap %}<script src="{% static 'vendor/htmx.min.js' %}" defer></script><script src="{% static 'js/htmx-config.js' %}" defer></script><script src="{% static 'js/tour.js' %}" defer></script>{% endif %}
 </body>

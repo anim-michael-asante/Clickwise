@@ -4,24 +4,6 @@ from django.db import models
 from django.db.models import F, Q
 
 
-class SiteConfiguration(models.Model):
-    """Global operational switches controlled by platform superusers."""
-
-    singleton_id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    maintenance_mode = models.BooleanField(default=False)
-    maintenance_started_at = models.DateTimeField(null=True, blank=True)
-
-    @classmethod
-    def get_solo(cls):
-        instance, _ = cls.objects.get_or_create(singleton_id=1)
-        return instance
-
-    def save(self, *args, **kwargs):
-        if self.singleton_id != 1:
-            raise ValidationError('Only the site configuration singleton can be saved.')
-        return super().save(*args, **kwargs)
-
-
 class Plan(models.Model):
     code = models.SlugField(max_length=32, unique=True)
     name = models.CharField(max_length=80)

@@ -22,6 +22,8 @@ learning content.
 - Tenant-scoped admin reports with KPI cards, local Chart.js visualizations,
   recent learner actions, leaderboards, at-risk summaries, and PDF export.
 - Responsive participant and staff interfaces with Django templates and HTMX.
+- Superuser maintenance controls for immediate or scheduled downtime, with
+  participant notices, audit history, and in-app notifications.
 
 ## Requirements
 
@@ -49,6 +51,22 @@ workspaces, or training content are inserted by migrations.
 
 On macOS or Linux, activate the environment with `source .venv/bin/activate`
 and set `DJANGO_DEBUG=true` in the shell before running Django commands.
+
+## Maintenance operations
+
+Platform superusers can open **Maintenance controls** from the dashboard or
+visit `/maintenance/`. They can start maintenance immediately, schedule a
+window, edit or cancel a scheduled window, and end an active window early.
+Times use the configured Django site timezone (`TIME_ZONE`, UTC by default).
+Participants see a notice in the portal and receive an HTTP 503 while a window
+is active; superusers, Django admin, login/logout, health checks, and static
+assets remain available. All changes are POST-only and audited. Lifecycle
+notifications are generated as HTTP requests reconcile due windows, so they
+may be delayed during periods with no site traffic; enforcement is calculated
+from the configured timestamps. No email service or background worker is used.
+
+Run `python manage.py migrate` after deploying to create maintenance records
+and import an active legacy toggle before its model is removed.
 
 ## Optional training content
 

@@ -536,3 +536,6 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+/* Maintenance status notice */
+.maintenance-notice{position:relative;display:flex;gap:.7rem;align-items:center;margin:.75rem;padding:1rem 3rem 1rem 1rem;border:1px solid #f0c36d;border-radius:.75rem;background:#fff8e8;color:#3b2a09}
+.maintenance-dismiss{position:absolute;right:.6rem;top:.5rem;border:0;background:transparent;font-size:1.4rem;cursor:pointer}
