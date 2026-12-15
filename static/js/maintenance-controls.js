@@ -18,7 +18,7 @@
       const messageInput = scheduleForm?.querySelector('textarea[name="message"]');
       const previewTitle = page.querySelector('[data-preview-title]');
       const previewMessage = page.querySelector('[data-preview-message]');
-      if (previewTitle) previewTitle.textContent = titleInput?.value.trim() || 'Title';
+      if (previewTitle) previewTitle.textContent = titleInput?.value.trim() || '';
       if (previewMessage) previewMessage.textContent = messageInput?.value.trim() || 'Title and message appear here.';
     };
     page.querySelectorAll('[data-schedule-form] input[name="title"], [data-schedule-form] textarea[name="message"]').forEach((input) => input.addEventListener('input', updatePreview));
@@ -124,6 +124,51 @@
       closeDialog();
       form.requestSubmit();
     });
+
+    const startDialog = page.querySelector('[data-start-dialog]');
+    const startForm = page.querySelector('[data-start-form]');
+    const startTitle = startForm?.querySelector('[name="title"]');
+    const startMessage = startForm?.querySelector('[name="message"]');
+    const startEnd = startForm?.querySelector('[name="end_at"]');
+    const openStart = () => {
+      if (!startDialog || startDialog.open) return;
+      startDialog.showModal();
+      startTitle?.focus();
+    };
+    page.querySelectorAll('[data-open-start]').forEach((button) => button.addEventListener('click', openStart));
+    page.querySelector('[data-end-active]')?.addEventListener('click', () => {
+      page.querySelector('.maintenance-status-card.is-active form[data-maintenance-confirm]')?.requestSubmit();
+    });
+    page.querySelectorAll('[data-start-cancel]').forEach((button) => button.addEventListener('click', () => startDialog?.close()));
+    const startPreviewTitle = page.querySelector('[data-start-preview-title]');
+    const startPreviewMessage = page.querySelector('[data-start-preview-message]');
+    const updateStartPreview = () => {
+      if (startPreviewTitle) startPreviewTitle.textContent = startTitle?.value.trim() || 'Maintenance in progress';
+      if (startPreviewMessage) startPreviewMessage.textContent = startMessage?.value.trim() || 'We are performing maintenance. Please check back soon.';
+    };
+    startTitle?.addEventListener('input', updateStartPreview);
+    startMessage?.addEventListener('input', updateStartPreview);
+    updateStartPreview();
+    const siteTimeOptions = { timeZone: page.dataset.siteTimezone || 'UTC' };
+    const formatSiteInput = (date) => {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        ...siteTimeOptions, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(date).map((part) => [part.type, part.value]));
+      return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+    };
+    startForm?.querySelectorAll('[data-duration-minutes]').forEach((button) => button.addEventListener('click', () => {
+      if (startEnd) startEnd.value = formatSiteInput(new Date(Date.now() + Number(button.dataset.durationMinutes) * 60000));
+      updateLocalEquivalents();
+    }));
+    startForm?.querySelector('[data-duration-open]')?.addEventListener('click', () => {
+      if (startEnd) startEnd.value = '';
+      updateLocalEquivalents();
+    });
+    if (startDialog?.dataset.reopen === 'true') {
+      startDialog.showModal();
+      startTitle?.focus();
+    }
   };
 
   initPage(document.querySelector('.maintenance-admin'));

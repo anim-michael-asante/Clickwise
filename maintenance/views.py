@@ -140,7 +140,10 @@ def _control_context(form=None, start_form=None, *, active_tab='start', feedback
     next_hour = (timezone.localtime(timezone.now()) + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
     return {
         'form': form or MaintenanceWindowForm(auto_id='id_schedule_%s', initial={'start_at': next_hour}),
-        'start_form': start_form or StartNowForm(auto_id='id_start_%s'),
+        'start_form': start_form or StartNowForm(auto_id='id_start_%s', initial={
+            'title': 'Maintenance in progress',
+            'message': 'We are performing maintenance. Please check back soon.',
+        }),
         'current_window': get_current_window(),
         'upcoming_window': get_upcoming_window(),
         'windows': windows,

@@ -1,6 +1,11 @@
 <section class="maintenance-admin" id="maintenance-content" aria-labelledby="maintenance-page-title" data-site-timezone="{{ site_timezone }}">
   <header class="maintenance-page-header">
     <h1 id="maintenance-page-title">Maintenance</h1>
+    {% if current_window %}
+      <button class="maintenance-button maintenance-button-danger maintenance-mobile-action" type="button" data-end-active>End maintenance</button>
+    {% else %}
+      <button class="maintenance-button maintenance-button-primary maintenance-mobile-action" type="button" data-open-start>Start maintenance now</button>
+    {% endif %}
   </header>
 
   {% if feedback %}<p class="maintenance-feedback" role="status" aria-live="polite">{{ feedback }}</p>{% endif %}
@@ -20,7 +25,7 @@
       </div>
       <form method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-maintenance-confirm="End this maintenance window now? Participant access will resume immediately." data-confirm-title="End maintenance now?" data-confirm-impact="Participant access will resume immediately.">
         {% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ current_window.id }}">
-        <button class="maintenance-button maintenance-button-danger" type="submit"><span aria-hidden="true">■</span> End now</button>
+        <button class="maintenance-button maintenance-button-danger maintenance-desktop-action" type="submit">End maintenance</button>
       </form>
     {% else %}
       <div class="maintenance-status-copy">
@@ -29,6 +34,7 @@
           <p class="maintenance-muted">{{ upcoming_window.message }}</p>
         {% endif %}
       </div>
+      <button class="maintenance-button maintenance-button-primary maintenance-desktop-action" type="button" data-open-start>Start maintenance now</button>
     {% endif %}
   </section>
 
@@ -55,7 +61,7 @@
       </div>
       <aside class="maintenance-preview" aria-labelledby="maintenance-preview-heading">
         <h3 id="maintenance-preview-heading">Participant preview</h3>
-        <div class="maintenance-preview-banner" role="status"><span class="maintenance-preview-mark" aria-hidden="true">i</span><div><strong data-preview-title>Title</strong><p data-preview-message>Title and message appear here.</p></div></div>
+        <div class="maintenance-preview-banner" role="status"><span class="maintenance-preview-mark" aria-hidden="true">i</span><div><strong data-preview-title></strong><p data-preview-message>Title and message appear here.</p></div></div>
       </aside>
     </div>
   </section>
@@ -101,5 +107,27 @@
     <form method="dialog"><button class="maintenance-dialog-close" aria-label="Close confirmation">×</button></form>
     <span class="maintenance-dialog-icon" aria-hidden="true">!</span><h2 id="maintenance-dialog-title">Confirm maintenance change</h2><p data-dialog-impact id="maintenance-dialog-impact"></p>
     <div class="maintenance-dialog-actions"><button type="button" class="maintenance-button maintenance-button-secondary" data-dialog-cancel>Go back</button><button type="button" class="maintenance-button maintenance-button-danger" data-dialog-confirm>Confirm</button></div>
+  </dialog>
+
+  <dialog class="maintenance-start-dialog" data-start-dialog aria-labelledby="start-dialog-title"{% if start_form.is_bound and start_form.errors %} data-reopen="true"{% endif %}>
+    <form class="maintenance-start-form" method="post" action="{% url 'maintenance:control' %}" hx-post="{% url 'maintenance:control' %}" hx-target="#maintenance-content" hx-swap="outerHTML" hx-indicator="#maintenance-indicator" data-start-form>
+      {% csrf_token %}<input type="hidden" name="action" value="start">
+      <header class="maintenance-start-heading"><div><h2 id="start-dialog-title">Start maintenance</h2><p>Participants will lose access immediately. Admins keep access.</p></div><button class="maintenance-dialog-close" type="button" data-start-cancel aria-label="Close">×</button></header>
+      {% if start_form.non_field_errors %}<div class="maintenance-form-errors" role="alert">{{ start_form.non_field_errors }}</div>{% endif %}
+      <div class="maintenance-start-fields">
+        {% for field in start_form %}<div class="maintenance-field{% if field.errors %} has-error{% endif %}">
+          {% if field.name == 'end_at' %}<label for="{{ field.id_for_label }}">End time (optional) <span class="maintenance-utc-suffix">UTC</span></label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% endif %}
+          {{ field }}
+          {% for error in field.errors %}<small class="maintenance-field-error" role="alert">{{ error }}</small>{% endfor %}
+          {% if field.name == 'message' %}<small class="maintenance-character-count"><span data-character-count="{{ field.id_for_label }}">0</span> / 2000 characters</small>{% endif %}
+          {% if field.name == 'end_at' %}<small class="maintenance-local-time" data-local-equivalent-for="{{ field.id_for_label }}">Your local time: enter a time to convert.</small>{% endif %}
+        </div>{% endfor %}
+      </div>
+      <fieldset class="maintenance-duration-choices"><legend>Duration</legend>
+        <button type="button" data-duration-minutes="15">15 min</button><button type="button" data-duration-minutes="30">30 min</button><button type="button" data-duration-minutes="60">1 hour</button><button type="button" data-duration-minutes="120">2 hours</button><button type="button" data-duration-open>Open-ended</button>
+      </fieldset>
+      <aside class="maintenance-start-preview" aria-live="polite"><strong data-start-preview-title>Maintenance in progress</strong><p data-start-preview-message>We are performing maintenance. Please check back soon.</p></aside>
+      <div class="maintenance-start-actions"><button type="button" class="maintenance-button maintenance-button-secondary" data-start-cancel>Cancel</button><button type="submit" class="maintenance-button maintenance-button-danger"><span class="maintenance-submit-label">Start maintenance</span><span class="maintenance-submit-spinner" aria-hidden="true"></span></button></div>
+    </form>
   </dialog>
 </section>
