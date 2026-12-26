@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -118,6 +119,10 @@ class TrainingNotificationTests(TestCase):
         self.assertContains(response, 'notification-unread-count">2<')
         self.assertContains(response, 'Database maintenance')
         self.assertContains(response, 'Invoice review practice')
+        participant_home = self.client.get('/dashboard/practice/')
+        self.assertEqual(participant_home.context['all_notifications_unread_count'], 2)
+        self.assertContains(participant_home, 'notification-popover')
+        self.assertContains(participant_home, 'notification-unread-count">2<')
 
     def test_clicking_maintenance_notice_marks_read_and_opens_its_details(self):
         notice = self.make_maintenance_notice(self.assigned)
@@ -129,6 +134,39 @@ class TrainingNotificationTests(TestCase):
         self.assertContains(response, 'A short service update is planned.')
         notice.refresh_from_db()
         self.assertIsNotNone(notice.read_at)
+
+    def test_ended_maintenance_replaces_started_item_and_marks_window_read_as_one(self):
+        window = MaintenanceWindow.objects.create(
+            title='Database maintenance',
+            message='Maintenance in progress. We are performing maintenance.',
+            start_at=timezone.now() - timedelta(days=10),
+            end_at=timezone.now() - timedelta(days=9),
+            status=MaintenanceWindow.Status.COMPLETED,
+        )
+        started = MaintenanceNotification.objects.create(
+            recipient=self.assigned,
+            window=window,
+            event=MaintenanceNotification.Event.STARTED,
+            created_at=timezone.now() - timedelta(days=10),
+        )
+        ended = MaintenanceNotification.objects.create(
+            recipient=self.assigned,
+            window=window,
+            event=MaintenanceNotification.Event.ENDED,
+            created_at=timezone.now() - timedelta(days=9),
+        )
+        self.client.force_login(self.assigned)
+        page = self.client.get('/dashboard/notifications/')
+        rows = [item for item in page.context['notification_items'] if item['kind'] == 'maintenance']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['title'], 'Maintenance ended')
+        self.assertIn('service is back', rows[0]['message'])
+        response = self.client.post(f'/dashboard/notifications/maintenance/{ended.pk}/open/')
+        self.assertEqual(response.status_code, 200)
+        started.refresh_from_db()
+        ended.refresh_from_db()
+        self.assertIsNotNone(started.read_at)
+        self.assertIsNotNone(ended.read_at)
 
     def test_mark_all_as_read_clears_both_notification_sources(self):
         maintenance_notice = self.make_maintenance_notice(self.assigned)
@@ -166,6 +204,16 @@ class TrainingNotificationTests(TestCase):
         self.assertContains(response, 'Database maintenance')
         self.assertNotContains(response, 'Private maintenance title')
         self.assertEqual(response.context['notification_total_count'], 1)
+
+    def test_notification_dropdown_has_desktop_and_mobile_layout_rules(self):
+        stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'css' / 'notifications.css'
+        css = stylesheet.read_text(encoding='utf-8')
+        self.assertIn('width: min(380px, calc(100vw - 24px))', css)
+        self.assertIn('max-height: 70vh', css)
+        self.assertIn('@media (max-width: 600px)', css)
+        self.assertIn('width: 100vw', css)
+        self.assertIn('left: 0', css)
+        self.assertIn('.notification-row:hover, .notification-row:focus-visible', css)
 
     def test_running_dispatch_twice_does_not_duplicate(self):
         schedule = self.make_schedule()

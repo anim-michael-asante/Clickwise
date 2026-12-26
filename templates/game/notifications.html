@@ -10,7 +10,7 @@
   </div>
   <section class="dashboard-card notifications-card" aria-label="Your notifications">
     {% if notification_items %}
-      {% include 'game/_notification_rows.html' with notification_items=notification_items %}
+      {% include 'game/_notification_rows.html' with notification_groups=visible_notification_groups %}
     {% elif active_notification_tab == 'unread' %}
       <p class="notification-filter-empty">No unread notifications.</p>
     {% else %}

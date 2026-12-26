@@ -29,7 +29,11 @@ from .forms import (
     TrainingScheduleForm,
     WorkspaceForm,
 )
-from .notification_feed import get_notification_feed, notification_detail_context
+from .notification_feed import (
+    get_notification_feed,
+    group_notification_items,
+    notification_detail_context,
+)
 from .models import (
     AttemptRedFlag,
     Organization,
@@ -1026,7 +1030,9 @@ def notifications(request):
     visible_items = [item for item in items if item['unread']] if active_tab == 'unread' else items
     return render(request, 'game/notifications.html', {
         'notification_items': visible_items,
+        'visible_notification_groups': group_notification_items(visible_items),
         'latest_notifications': items[:5],
+        'latest_notification_groups': group_notification_items(items[:5]),
         'notification_unread_count': unread_count,
         'all_notifications_unread_count': unread_count,
         'notification_total_count': len(items),
@@ -1069,8 +1075,11 @@ def open_notification(request, kind, notification_id):
             recipient=request.user,
         )
         if notice.read_at is None:
-            notice.read_at = timezone.now()
-            notice.save(update_fields=('read_at',))
+            MaintenanceNotification.objects.filter(
+                recipient=request.user,
+                window_id=notice.window_id,
+                read_at__isnull=True,
+            ).update(read_at=timezone.now())
         return render(request, 'game/notification_detail.html', notification_detail_context(kind, notice))
 
     if kind == 'training':
