@@ -397,7 +397,7 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, 'Use only one value for this filter.', status_code=400)
 
-    def test_htmx_filter_request_returns_only_the_kpi_partial(self):
+    def test_htmx_filter_request_returns_the_dashboard_content_partial(self):
         self.client.force_login(self.admin)
 
         response = self.client.get(
@@ -407,7 +407,9 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="reports-kpi-region"')
+        self.assertContains(response, 'id="reports-dashboard-content"')
+        self.assertContains(response, 'id="reports-kpi-region-inner"')
+        self.assertContains(response, 'id="reports-attention-heading"')
         self.assertNotContains(response, '<html')
 
     def test_superuser_can_switch_organization(self):
@@ -465,7 +467,15 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'No learner activity in this period yet.')
+        self.assertContains(response, 'data-empty-message="No completed labs in this period yet."')
+        self.assertContains(response, 'No activity in this period yet.')
+
+        chart_response = self.client.get(
+            reverse('reports:accuracy-by-difficulty'),
+            {'difficulty': 'hard'},
+        )
+        self.assertEqual(chart_response.status_code, 200)
+        self.assertFalse(chart_response.json()['has_data'])
 
     def test_anonymous_report_access_is_forbidden(self):
         response = self.client.get(reverse('reports:index'))
@@ -575,15 +585,15 @@ class ReportsViewTests(ReportsTestDataMixin, TestCase):
         response = self.client.get(reverse('reports:index'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Recent learner activity')
-        self.assertContains(response, '1 day')
-        self.assertNotContains(response, '1 days')
-        self.assertContains(response, 'Started lab')
+        self.assertContains(response, 'Recent activity')
+        self.assertContains(response, 'In progress')
         self.assertContains(response, 'Recently Started')
-        self.assertContains(response, 'Completed lab')
+        self.assertContains(response, 'Correct')
+        self.assertContains(response, 'North Lab')
+        self.assertContains(response, 'time datetime=')
         self.create_practice_answer(title='Practice activity')
         response = self.client.get(reverse('reports:index'))
-        self.assertContains(response, 'Answered practice scenario')
+        self.assertContains(response, 'Correct')
         self.assertContains(response, 'Practice activity')
 
     def test_reminder_action_explains_delivery_is_not_configured(self):
