@@ -162,9 +162,30 @@ const buildTable = (card, data) => {
   host.replaceChildren(table);
 };
 
+const buildRankedBars = (card, data) => {
+  const list = card.querySelector("[data-chart-ranked-list]");
+  if (!list) return;
+  const dataset = data.datasets[0];
+  const rows = data.labels.map((label, index) => ({ label, value: Number(dataset?.data[index]) || 0 }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    .slice(0, 5);
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const items = rows.map((row) => {
+    const item = document.createElement("li"); item.className = "reports-ranked-row";
+    const label = document.createElement("span"); label.className = "reports-ranked-label"; label.textContent = row.label;
+    const track = document.createElement("progress"); track.className = "reports-ranked-track";
+    track.max = max; track.value = row.value; track.setAttribute("aria-label", `${row.value} missed attempts`);
+    const value = document.createElement("strong"); value.className = "reports-ranked-value"; value.textContent = String(row.value);
+    item.append(label, track, value); return item;
+  });
+  list.replaceChildren(...items);
+};
+
 const showMissingSeries = (card, data) => {
   const note = card.querySelector("[data-chart-series-note]");
   if (!note) return;
+  if (!data.has_data) { note.hidden = true; note.textContent = ""; return; }
   const empty = data.datasets.filter((ds) => !ds.data.some((value) => value != null)).map((ds) => ds.label);
   if (card.dataset.chartType === "bar" && data.datasets.length === 1) {
     data.labels.forEach((label, index) => {
@@ -205,9 +226,13 @@ const loadChart = async (card) => {
     if (!response.ok) throw new Error("Request failed");
     const data = await response.json(); if (!card.isConnected) return;
     payloads.set(card, data); card.querySelector("[data-chart-summary]").textContent = data.summary || "";
-    const takeaway = card.querySelector("[data-chart-takeaway]"); if (takeaway && data.summary) takeaway.textContent = data.summary;
     buildTable(card, data); showMissingSeries(card, data);
+    const emptyMessage = card.querySelector("[data-chart-empty]");
+    if (emptyMessage) emptyMessage.textContent = card.dataset.emptyMessage || "No activity in this period yet.";
     if (!data.has_data || !data.datasets.some((ds) => ds.data.some((v) => v != null))) { setState(card, "empty"); return; }
+    if (card.dataset.chartType === "ranked-bars") {
+      buildRankedBars(card, data); setState(card, "ready"); return;
+    }
     if (card.dataset.chartType === "split-line") { setState(card, "ready"); drawSplit(card, data); return; }
     const dataPoints = data.labels.reduce((count, _, index) => count + (data.datasets.some((ds) => ds.data[index] != null) ? 1 : 0), 0);
     if (card.dataset.chartType === "line" && dataPoints < 3) {

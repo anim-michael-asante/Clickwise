@@ -1440,6 +1440,9 @@ def _participants_page(request, organization, edit_forms=None):
         'participant_count': len(rows),
         'participant_count_label': 'participant' if organization else 'user',
         'teams': teams,
+        'participant_leaderboard': (
+            _leaderboard_rows(organization, None)[:10] if organization else []
+        ),
     })
     response['Cache-Control'] = 'private, no-store'
     return response

@@ -204,6 +204,15 @@ def _report_context(request, allowed_extra_params=(), include_tables=True):
         'active_date_range': (
             f'{date_from:%b} {date_from.day} – {date_to:%b} {date_to.day}, {date_to.year}'
         ),
+        'report_organization_name': (
+            selected_organization.name if selected_organization else 'All organizations'
+        ),
+        'has_active_filters': (
+            filters['date_range'] != '30'
+            or filters['difficulty'] != 'all'
+            or bool(team)
+            or bool(request.user.is_superuser and selected_organization)
+        ),
         'previous_period_label': f'previous {period_days} days',
         'small_sample_warning': (
             f"Based on {report_data['sample_users']} "

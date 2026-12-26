@@ -106,6 +106,26 @@
       </div>
     </div>
   {% endif %}
+
+  {% if organization %}
+    <section class="participants-leaderboard" aria-labelledby="participants-leaderboard-heading">
+      <div class="panel-heading">
+        <h3 id="participants-leaderboard-heading">Workspace leaderboard</h3>
+        <a href="{% url 'game:dashboard' %}#leaderboard-heading">Manage teams and league settings</a>
+      </div>
+      {% if participant_leaderboard %}
+        <div class="leaderboard-table-wrap">
+          <table class="leaderboard-table">
+            <caption class="visually-hidden">Top workspace participants by points</caption>
+            <thead><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col">Points</th></tr></thead>
+            <tbody>{% for entry in participant_leaderboard %}<tr><td>{{ entry.rank }}</td><th scope="row">{{ entry.display_name }}</th><td>{{ entry.points }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="participant-help">No scores yet. Participants will appear after submitting answers.</p>
+      {% endif %}
+    </section>
+  {% endif %}
 </section>
 {% endblock %}
 
