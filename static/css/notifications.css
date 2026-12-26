@@ -40,13 +40,15 @@
 .notification-action-button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; margin-top: 10px; padding: 0 14px; border: 1px solid var(--color-primary, var(--cw-primary, #067BC2)); border-radius: 9px; color: #fff; background: var(--color-primary, var(--cw-primary, #067BC2)); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .notification-action-button:hover, .notification-action-button:focus-visible { outline: 3px solid rgb(6 123 194 / 24%); outline-offset: 2px; }
 .notifications-page { max-width: 1040px; }
+.participant-notifications-page { width: 100%; margin: 0 auto; }
+.participant-notifications-page > h1 { margin: 0 0 18px; color: var(--cw-ink, #241E4E); font-family: Sora, sans-serif; font-size: clamp(24px, 4vw, 32px); }
 .notifications-toolbar { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .notifications-toolbar form { margin: 0; }
 .notification-tabs { display: flex; min-height: 44px; align-items: stretch; gap: 6px; }
 .notification-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 2px solid transparent; color: var(--color-muted, var(--cw-muted, #5B5877)); font-weight: 700; text-decoration: none; }
 .notification-tabs a[aria-current="page"] { border-bottom-color: #067BC2; color: var(--color-amethyst, var(--cw-ink, #241E4E)); }
 .notification-tabs span { color: var(--color-muted, var(--cw-muted, #5B5877)); font-size: 12px; font-variant-numeric: tabular-nums; }
-.notifications-card { padding: 8px 18px; }
+.notifications-card, .notification-detail-card { padding: 8px 18px; border: 1px solid var(--color-border, var(--cw-border, #DCE7EF)); border-radius: 16px; background: var(--color-surface, var(--cw-surface-raised, #fff)); box-shadow: 0 12px 30px rgb(36 30 78 / 7%); }
 .notification-empty, .notification-filter-empty { margin: 0; padding: 22px 8px; color: var(--color-muted, var(--cw-muted, #5B5877)); }
 .notification-detail-card { max-width: 720px; }
 .notification-detail-type { color: var(--color-muted, var(--cw-muted, #5B5877)); font-size: 13px; }

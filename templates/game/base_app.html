@@ -109,9 +109,9 @@
           </button>
           <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
             <h2>Notifications{% if all_notifications_unread_count %} ({{ all_notifications_unread_count }}){% endif %}</h2>
-            <header class="notification-panel-header"><h2>Notifications{% if all_notifications_unread_count %} <span>({{ all_notifications_unread_count }})</span>{% endif %}</h2><form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button class="notification-action-button" type="submit"{% if not all_notifications_unread_count %} disabled{% endif %}>Mark all as read</button></form></header>
-            <div class="notification-panel-scroll">{% if latest_notifications %}{% include 'game/_notification_rows.html' with notification_groups=latest_notification_groups notification_dropdown=True %}{% else %}<p class="notification-empty">You’re all caught up</p>{% endif %}</div>
-            <footer class="notification-panel-footer"><a href="{% url 'game:notifications' %}">View all notifications</a></footer>
+            <header class="notification-panel-header"><h2>Notifications{% if all_notifications_unread_count %} <span>({{ all_notifications_unread_count }})</span>{% endif %}</h2><form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<input type="hidden" name="side" value="admin"><button class="notification-action-button" type="submit"{% if not all_notifications_unread_count %} disabled{% endif %}>Mark all as read</button></form></header>
+            <div class="notification-panel-scroll">{% if latest_notifications %}{% include 'game/_notification_rows.html' with notification_groups=latest_notification_groups notification_side='admin' notification_dropdown=True %}{% else %}<p class="notification-empty">You’re all caught up</p>{% endif %}</div>
+            <footer class="notification-panel-footer"><a href="{% url 'game:notifications' %}?side=admin">View all notifications</a></footer>
           </section>
         </div>
 

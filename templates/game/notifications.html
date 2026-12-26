@@ -1,21 +1,6 @@
 {% extends 'game/base_app.html' %}
 {% block content %}
 <main class="dashboard-main notifications-page">
-  <div class="notifications-toolbar">
-    <nav class="notification-tabs" aria-label="Filter notifications">
-      <a href="{% url 'game:notifications' %}"{% if active_notification_tab == 'all' %} aria-current="page"{% endif %}>All <span>{{ notification_total_count }}</span></a>
-      <a href="{% url 'game:notifications' %}?tab=unread"{% if active_notification_tab == 'unread' %} aria-current="page"{% endif %}>Unread <span>{{ notification_unread_count }}</span></a>
-    </nav>
-    {% if notification_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button class="notification-action-button" type="submit">Mark all as read</button></form>{% endif %}
-  </div>
-  <section class="dashboard-card notifications-card" aria-label="Your notifications">
-    {% if notification_items %}
-      {% include 'game/_notification_rows.html' with notification_groups=visible_notification_groups %}
-    {% elif active_notification_tab == 'unread' %}
-      <p class="notification-filter-empty">No unread notifications.</p>
-    {% else %}
-      <p class="notification-empty">You’re all caught up. New updates will appear here.</p>
-    {% endif %}
-  </section>
+  {% include 'game/_notifications_content.html' %}
 </main>
 {% endblock %}

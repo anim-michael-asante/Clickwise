@@ -623,6 +623,7 @@ def _dashboard_context(user):
         'missed': 0,
         'lab_completions': 0,
         'lab_points': 0,
+        'lab_accuracy': None,
     }
     today = timezone.localdate()
     month_start = today.replace(day=1)
@@ -641,11 +642,16 @@ def _dashboard_context(user):
         })
 
     from learn.models import LabAttempt
-    lab_aggregate = LabAttempt.objects.filter(
-        organization=organization, is_scored=True,
-    ).aggregate(completions=Count('pk'), points=Sum('score'))
+    lab_attempts = LabAttempt.objects.filter(organization=organization, is_scored=True)
+    lab_aggregate = lab_attempts.aggregate(
+        completions=Count('pk'),
+        points=Sum('score'),
+        correct=Count('pk', filter=Q(verdict=F('lab__correct_verdict'))),
+    )
     stats['lab_completions'] = lab_aggregate['completions'] or 0
     stats['lab_points'] = lab_aggregate['points'] or 0
+    if stats['lab_completions']:
+        stats['lab_accuracy'] = round(lab_aggregate['correct'] * 100 / stats['lab_completions'], 1)
     data = {
         'scenarios': [],
         'recent_activity': [],
@@ -736,24 +742,37 @@ def _dashboard_context(user):
         .filter(attempt_count__gt=0)
         .select_related('membership__user')
         .prefetch_related('membership__team_assignments__team')
-        .order_by('-started_at', '-pk')[:4]
+        .order_by('-completed_at', '-pk')[:5]
     )
-    data['recent_activity'] = [
+    activity = [
         {
             'name': training_round.membership.user.get_full_name().strip()
             or training_round.membership.user.get_username(),
-            'team': next(
-                (
-                    assignment.team.name
-                    for assignment in training_round.membership.team_assignments.all()
-                ),
-                'Unassigned',
-            ),
-            'round': f'Round {training_round.round_number}',
-            'score': f'{training_round.correct_count}/{training_round.attempt_count}',
+            'item': f'Round {training_round.round_number}',
+            'result': f'{training_round.correct_count}/{training_round.attempt_count}',
+            'points': training_round.correct_count,
+            'occurred_at': training_round.completed_at or training_round.started_at,
+            'kind': 'Practice round',
         }
         for training_round in recent_rounds
     ]
+    recent_labs = (
+        lab_attempts.select_related('user', 'lab')
+        .order_by('-completed_at', '-pk')[:5]
+    )
+    activity.extend({
+        'name': attempt.user.get_full_name().strip() or attempt.user.get_username(),
+        'item': attempt.lab.title,
+        'result': 'Correct' if attempt.verdict == attempt.lab.correct_verdict else 'Review',
+        'points': attempt.score,
+        'occurred_at': attempt.completed_at or attempt.started_at,
+        'kind': 'Email Safety Lab',
+    } for attempt in recent_labs)
+    data['recent_activity'] = sorted(
+        activity,
+        key=lambda row: (row['occurred_at'], row['item']),
+        reverse=True,
+    )[:5]
 
     monthly_series = _participation_series(organization, today, 30)
     data['participation'] = {
@@ -1026,9 +1045,14 @@ def training_schedules(request):
 @login_required
 def notifications(request):
     items, unread_count = get_notification_feed(request.user)
+    requested_side = request.GET.get('side')
+    if request.user.is_staff and requested_side in {'admin', 'participant'}:
+        notification_side = requested_side
+    else:
+        notification_side = 'admin' if request.user.is_staff else 'participant'
     active_tab = 'unread' if request.GET.get('tab') == 'unread' else 'all'
     visible_items = [item for item in items if item['unread']] if active_tab == 'unread' else items
-    return render(request, 'game/notifications.html', {
+    context = {
         'notification_items': visible_items,
         'visible_notification_groups': group_notification_items(visible_items),
         'latest_notifications': items[:5],
@@ -1037,9 +1061,16 @@ def notifications(request):
         'all_notifications_unread_count': unread_count,
         'notification_total_count': len(items),
         'active_notification_tab': active_tab,
-        'active_section': 'notifications',
+        'active_section': 'notifications' if notification_side == 'admin' else None,
+        'notification_side': notification_side,
         'page_title': 'Notifications',
-    })
+    }
+    template = (
+        'game/notifications.html'
+        if notification_side == 'admin'
+        else 'learn/notifications.html'
+    )
+    return render(request, template, context)
 
 
 @login_required
@@ -1067,6 +1098,17 @@ def open_training_notification(request, notification_id):
 @login_required
 @require_POST
 def open_notification(request, kind, notification_id):
+    requested_side = request.POST.get('side')
+    notification_side = (
+        requested_side
+        if request.user.is_staff and requested_side in {'admin', 'participant'}
+        else ('admin' if request.user.is_staff else 'participant')
+    )
+    detail_template = (
+        'game/notification_detail.html'
+        if notification_side == 'admin'
+        else 'learn/notification_detail.html'
+    )
     if kind == 'maintenance':
         from maintenance.models import MaintenanceNotification
         notice = get_object_or_404(
@@ -1080,7 +1122,7 @@ def open_notification(request, kind, notification_id):
                 window_id=notice.window_id,
                 read_at__isnull=True,
             ).update(read_at=timezone.now())
-        return render(request, 'game/notification_detail.html', notification_detail_context(kind, notice))
+        return render(request, detail_template, notification_detail_context(kind, notice))
 
     if kind == 'training':
         notice = get_object_or_404(
@@ -1095,7 +1137,7 @@ def open_notification(request, kind, notification_id):
         if schedule and schedule.status == TrainingSchedule.Status.SCHEDULED and not notice.cancelled_at:
             if timezone.now() >= notice.scheduled_at:
                 return redirect('learn:lab-detail', slug=schedule.lab.slug)
-        return render(request, 'game/notification_detail.html', notification_detail_context(kind, notice))
+        return render(request, detail_template, notification_detail_context(kind, notice))
 
     raise Http404
 

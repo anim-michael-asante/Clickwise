@@ -161,6 +161,7 @@ class TrainingNotificationTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['title'], 'Maintenance ended')
         self.assertIn('service is back', rows[0]['message'])
+        self.assertNotIn('Maintenance in progress', rows[0]['message'])
         response = self.client.post(f'/dashboard/notifications/maintenance/{ended.pk}/open/')
         self.assertEqual(response.status_code, 200)
         started.refresh_from_db()
@@ -175,7 +176,7 @@ class TrainingNotificationTests(TestCase):
         training_notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
         self.client.force_login(self.assigned)
         response = self.client.post('/maintenance/notifications/read/')
-        self.assertRedirects(response, '/dashboard/notifications/', fetch_redirect_response=False)
+        self.assertRedirects(response, '/dashboard/notifications/?side=participant', fetch_redirect_response=False)
         maintenance_notice.refresh_from_db()
         training_notice.refresh_from_db()
         self.assertIsNotNone(maintenance_notice.read_at)
@@ -229,6 +230,41 @@ class TrainingNotificationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Invoice review practice')
         self.assertContains(response, timezone.localtime(schedule.scheduled_at).strftime('%b'))
+
+    def test_participant_notifications_use_participant_layout_without_admin_controls(self):
+        self.client.force_login(self.assigned)
+        response = self.client.get('/dashboard/notifications/?side=participant')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'participant-navigation')
+        self.assertContains(response, 'Home')
+        self.assertContains(response, 'Learn')
+        self.assertContains(response, 'Play')
+        self.assertContains(response, 'League')
+        self.assertContains(response, 'participant-footer')
+        self.assertNotContains(response, 'app-sidebar')
+        self.assertNotContains(response, 'Search people')
+
+    def test_admin_notifications_use_admin_layout(self):
+        self.client.force_login(self.admin)
+        response = self.client.get('/dashboard/notifications/?side=admin')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'app-sidebar')
+        self.assertContains(response, 'Search people')
+        self.assertNotContains(response, 'participant-footer')
+
+    def test_user_with_both_roles_can_keep_the_requested_participant_side(self):
+        self.client.force_login(self.admin)
+        response = self.client.get('/dashboard/notifications/?side=participant')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'participant-navigation')
+        self.assertNotContains(response, 'app-sidebar')
+
+    def test_participant_cannot_open_admin_pages_or_people_search_by_url(self):
+        self.client.force_login(self.assigned)
+        for url in ('/dashboard/participants/', '/admin-panel/reports/', '/dashboard/participants/?search=assigned'):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertIn(response.status_code, (302, 403))
 
     def test_click_marks_read_redirects_to_lab_and_lowers_unread_count(self):
         schedule = self.make_schedule(timezone.now() - timedelta(minutes=1))

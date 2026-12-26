@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -187,4 +188,12 @@ def notifications_read(request):
     TrainingNotification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
     if request.headers.get('HX-Request') == 'true':
         return HttpResponse(status=204)
-    return redirect('game:notifications')
+    notification_side = request.POST.get('side')
+    if not request.user.is_staff:
+        notification_side = 'participant'
+    if notification_side not in {'admin', 'participant'}:
+        notification_side = None
+    url = reverse('game:notifications')
+    if notification_side:
+        url = f'{url}?side={notification_side}'
+    return redirect(url)

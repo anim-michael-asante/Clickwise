@@ -1,0 +1,12 @@
+{% extends 'learn/base_participant.html' %}
+{% block participant_content %}
+<section class="notifications-page participant-notifications-page" aria-labelledby="participant-notification-detail-heading">
+  <article class="dashboard-card notification-detail-card">
+    <p class="notification-detail-type">Notification details · {{ notification.time_ago }}</p>
+    <h1 id="participant-notification-detail-heading">{{ notification.title }}</h1>
+    <p>{{ notification.message }}</p>
+    <time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:'DATETIME_FORMAT' }}</time>
+    <p><a href="{% url 'game:notifications' %}?side=participant">Back to notifications</a></p>
+  </article>
+</section>
+{% endblock %}

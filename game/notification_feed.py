@@ -61,7 +61,7 @@ def get_notification_feed(user):
         event = notice.event
         if event == MaintenanceNotification.Event.ENDED:
             title = 'Maintenance ended'
-            message = f'Maintenance is complete and the service is back. {notice.window.title}'
+            message = 'Maintenance is complete and the service is back.'
         elif event == MaintenanceNotification.Event.CANCELLED:
             title = 'Maintenance cancelled'
             message = f'{notice.window.title} was cancelled.'
@@ -128,7 +128,7 @@ def notification_detail_context(kind, notice):
     if kind == 'maintenance':
         if notice.event == MaintenanceNotification.Event.ENDED:
             title = 'Maintenance ended'
-            message = f'Maintenance is complete and the service is back. {notice.window.title}'
+            message = 'Maintenance is complete and the service is back.'
         elif notice.event == MaintenanceNotification.Event.CANCELLED:
             title = 'Maintenance cancelled'
             message = f'{notice.window.title} was cancelled.'
