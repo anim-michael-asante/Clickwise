@@ -58,7 +58,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .header-icon-button svg { width: 22px; height: 22px; }
 .header-icon-button:hover { color: #FFFFFF; background: rgb(255 255 255 / 10%); }
 .header-icon-button:active, .secondary-button:active, .primary-link:active { transform: scale(.97); }
-.notification-dot { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border: 1px solid var(--cw-bg); border-radius: 50%; background: var(--cw-red); }
+.notification-unread-count { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border: 2px solid var(--cw-bg); border-radius: 999px; color: #fff; background: var(--cw-red); font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; }
 .notification-wrap { position: relative; }
 .notification-popover, .avatar-popover { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; width: 230px; padding: 16px; border: 1px solid var(--cw-border); border-radius: 16px; background: var(--cw-surface-raised); box-shadow: 0 14px 36px rgb(36 30 78 / 14%); }
 .notification-popover p { margin: 6px 0 0; color: var(--cw-muted); font-size: 14px; }

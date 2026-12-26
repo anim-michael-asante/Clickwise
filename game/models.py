@@ -479,3 +479,125 @@ class AttemptRedFlag(models.Model):
             raise ValidationError({
                 'scenario_red_flag': 'The red flag must belong to the attempted scenario.',
             })
+
+
+class TrainingSchedule(models.Model):
+    class Status(models.TextChoices):
+        SCHEDULED = 'scheduled', 'Scheduled'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name='training_schedules',
+    )
+    lab = models.ForeignKey(
+        'learn.EmailLab',
+        on_delete=models.PROTECT,
+        related_name='training_schedules',
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='created_training_schedules',
+    )
+    scheduled_at = models.DateTimeField()
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.SCHEDULED,
+        db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    assigned_members = models.ManyToManyField(
+        OrganizationMembership,
+        through='TrainingScheduleAssignment',
+        related_name='training_schedules',
+    )
+
+    class Meta:
+        ordering = ('scheduled_at', 'pk')
+        indexes = [
+            models.Index(fields=('organization', 'status', 'scheduled_at'), name='train_sched_org_status_idx'),
+        ]
+
+    def clean(self):
+        if (
+            self.organization_id
+            and self.lab_id
+            and self.lab.organization_id not in (None, self.organization_id)
+        ):
+            raise ValidationError({
+                'lab': 'The training lab must be global or belong to this organization.',
+            })
+
+    def __str__(self):
+        return f'{self.lab.title} ({self.scheduled_at})'
+
+
+class TrainingScheduleAssignment(models.Model):
+    schedule = models.ForeignKey(
+        TrainingSchedule,
+        on_delete=models.CASCADE,
+        related_name='assignments',
+    )
+    membership = models.ForeignKey(
+        OrganizationMembership,
+        on_delete=models.CASCADE,
+        related_name='scheduled_training_assignments',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('schedule', 'membership'),
+                name='train_sched_member_unique',
+            ),
+        ]
+
+    def clean(self):
+        if (
+            self.schedule_id
+            and self.membership_id
+            and self.schedule.organization_id != self.membership.organization_id
+        ):
+            raise ValidationError({
+                'membership': 'Assigned users must belong to the schedule organization.',
+            })
+
+
+class TrainingNotification(models.Model):
+    schedule = models.ForeignKey(
+        TrainingSchedule,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='notifications',
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='training_notifications',
+    )
+    title = models.CharField(max_length=80, default='Training scheduled')
+    training_name = models.CharField(max_length=180)
+    scheduled_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('schedule', 'recipient'),
+                name='train_notice_schedule_user_unique',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=('recipient', 'read_at', 'created_at'), name='train_notice_user_read_idx'),
+        ]

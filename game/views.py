@@ -26,6 +26,7 @@ from .forms import (
     ParticipantDetailsForm,
     TeamEditForm,
     TeamForm,
+    TrainingScheduleForm,
     WorkspaceForm,
 )
 from .models import (
@@ -36,6 +37,8 @@ from .models import (
     Scenario,
     ScenarioAttempt,
     Team,
+    TrainingNotification,
+    TrainingSchedule,
     TrainingRound,
     TrainingRoundScenario,
     WeeklyLeaderboardReset,
@@ -947,6 +950,106 @@ def _admin_organization(user):
     if membership is None:
         raise Http404
     return membership.organization
+
+
+@staff_required
+def training_schedules(request):
+    from .tasks import dispatch_training_notifications
+
+    organization = _admin_organization(request.user)
+    action = request.POST.get('action') if request.method == 'POST' else None
+    if request.method == 'POST' and action in {'cancel', 'delete'}:
+        schedule = get_object_or_404(
+            TrainingSchedule,
+            pk=request.POST.get('schedule_id'),
+            organization=organization,
+        )
+        if action == 'cancel':
+            schedule.status = TrainingSchedule.Status.CANCELLED
+            schedule.save(update_fields=('status', 'updated_at'))
+            dispatch_training_notifications(schedule.pk)
+            messages.success(request, 'Training cancelled. Assigned users were notified.')
+        else:
+            TrainingNotification.objects.filter(schedule=schedule).update(
+                title='Training cancelled',
+                cancelled_at=timezone.now(),
+            )
+            schedule.delete()
+            messages.success(request, 'Training schedule deleted. Assigned users were notified.')
+        return redirect('game:training-schedules')
+
+    instance = None
+    if request.method == 'POST' and action == 'edit':
+        instance = get_object_or_404(
+            TrainingSchedule,
+            pk=request.POST.get('schedule_id'),
+            organization=organization,
+        )
+    form = TrainingScheduleForm(
+        request.POST if request.method == 'POST' and action in {'create', 'edit'} else None,
+        organization=organization,
+        instance=instance,
+    )
+    if request.method == 'POST' and action in {'create', 'edit'} and form.is_valid():
+        with transaction.atomic():
+            schedule = form.save(user=request.user, instance=instance)
+            dispatch_training_notifications(schedule.pk)
+        messages.success(request, 'Training schedule saved. Assigned users were notified.')
+        return redirect('game:training-schedules')
+
+    schedules = list(
+        TrainingSchedule.objects.filter(organization=organization)
+        .select_related('lab')
+        .prefetch_related('assignments__membership__user')
+    )
+    edit_forms = {
+        schedule.pk: TrainingScheduleForm(organization=organization, instance=schedule)
+        for schedule in schedules
+    }
+    for schedule in schedules:
+        schedule.edit_form = edit_forms[schedule.pk]
+    return render(request, 'game/training_schedules.html', {
+        'organization': organization,
+        'form': form,
+        'schedules': schedules,
+        'edit_forms': edit_forms,
+        'active_section': 'participants',
+        'page_title': 'Schedule training',
+    })
+
+
+@login_required
+def notifications(request):
+    items = TrainingNotification.objects.filter(recipient=request.user).select_related(
+        'schedule__lab',
+    )
+    return render(request, 'game/notifications.html', {
+        'training_notifications': items,
+        'now': timezone.now(),
+        'page_title': 'Notifications',
+    })
+
+
+@login_required
+@require_POST
+def open_training_notification(request, notification_id):
+    notice = get_object_or_404(
+        TrainingNotification.objects.select_related('schedule__lab'),
+        pk=notification_id,
+        recipient=request.user,
+    )
+    if notice.read_at is None:
+        notice.read_at = timezone.now()
+        notice.save(update_fields=('read_at',))
+    schedule = notice.schedule
+    if schedule is None or schedule.status != TrainingSchedule.Status.SCHEDULED or notice.cancelled_at:
+        return redirect('game:notifications')
+    if timezone.now() < notice.scheduled_at:
+        return render(request, 'game/training_notification_detail.html', {
+            'notification': notice,
+            'page_title': notice.training_name,
+        })
+    return redirect('learn:lab-detail', slug=schedule.lab.slug)
 
 
 def _workspace_member_limit_reached(organization):

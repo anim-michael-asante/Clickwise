@@ -183,4 +183,6 @@ def status(request):
 @require_POST
 def notifications_read(request):
     MaintenanceNotification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
+    from game.models import TrainingNotification
+    TrainingNotification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
     return HttpResponse(status=204)

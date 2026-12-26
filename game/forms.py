@@ -1,11 +1,14 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.db.models import Q
+from django.utils import timezone
 from disposable_email import is_disposable
 
 from accounts.models import UserProfile
+from learn.models import EmailLab, OrganizationEmailLabVisibility
 
-from .models import Organization, OrganizationMembership, Team, TeamMembership
+from .models import Organization, OrganizationMembership, Team, TeamMembership, TrainingSchedule
 
 User = get_user_model()
 
@@ -233,3 +236,77 @@ class TeamJoinForm(forms.Form):
         if not code.isalnum():
             raise forms.ValidationError('Enter the 16-character code from your team admin.')
         return code
+
+
+class TrainingScheduleForm(forms.Form):
+    lab = forms.ModelChoiceField(
+        queryset=EmailLab.objects.none(),
+        label='Training lab',
+        empty_label='Choose a lab',
+    )
+    memberships = forms.ModelMultipleChoiceField(
+        queryset=OrganizationMembership.objects.none(),
+        label='Assign participants',
+        widget=forms.CheckboxSelectMultiple,
+    )
+    scheduled_at = forms.DateTimeField(
+        label='Scheduled date and time',
+        input_formats=('%Y-%m-%dT%H:%M',),
+        widget=forms.DateTimeInput(
+            attrs={'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M',
+        ),
+    )
+
+    def __init__(self, *args, organization, instance=None, **kwargs):
+        self.organization = organization
+        self.instance = instance
+        super().__init__(*args, **kwargs)
+        self.fields['lab'].queryset = (
+            EmailLab.objects.filter(is_active=True)
+            .filter(Q(organization__isnull=True) | Q(organization=organization))
+            .exclude(
+                organization_visibility__organization=organization,
+                organization_visibility__is_hidden=True,
+            )
+            .order_by('title', 'pk')
+            .distinct()
+        )
+        self.fields['memberships'].queryset = OrganizationMembership.objects.filter(
+            organization=organization,
+            role=OrganizationMembership.Role.PARTICIPANT,
+            is_active=True,
+            user__is_active=True,
+            user__is_staff=False,
+            user__is_superuser=False,
+        ).select_related('user').order_by('user__first_name', 'user__last_name', 'user__username')
+        if instance is not None and not self.is_bound:
+            self.initial.setdefault('lab', instance.lab_id)
+            self.initial.setdefault('scheduled_at', timezone.localtime(instance.scheduled_at))
+            self.initial.setdefault(
+                'memberships',
+                instance.assignments.values_list('membership_id', flat=True),
+            )
+
+    def clean_scheduled_at(self):
+        scheduled_at = self.cleaned_data['scheduled_at']
+        if scheduled_at <= timezone.now():
+            raise forms.ValidationError('Choose a future date and time.')
+        return scheduled_at
+
+    def save(self, *, user, instance=None):
+        schedule = instance or TrainingSchedule(organization=self.organization)
+        schedule.organization = self.organization
+        schedule.lab = self.cleaned_data['lab']
+        schedule.scheduled_at = self.cleaned_data['scheduled_at']
+        schedule.created_by = schedule.created_by or user
+        schedule.status = TrainingSchedule.Status.SCHEDULED
+        schedule.full_clean()
+        schedule.save()
+        selected_membership_ids = set(
+            self.cleaned_data['memberships'].values_list('pk', flat=True)
+        )
+        schedule.assignments.exclude(membership_id__in=selected_membership_ids).delete()
+        for membership_id in selected_membership_ids:
+            schedule.assignments.get_or_create(membership_id=membership_id)
+        return schedule

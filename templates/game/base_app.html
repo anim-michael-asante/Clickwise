@@ -42,6 +42,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Participants</span>
           </a>
+          <a class="sidebar-link" href="{% url 'game:training-schedules' %}">Schedule training</a>
         </li>
         <li>
           <a class="sidebar-link{% if active_section == 'library' %} is-active{% endif %}" href="{% url 'admin:learn_learningpath_changelist' %}" data-tour="admin-library"{% if active_section == 'library' %} aria-current="page"{% endif %}>
@@ -99,13 +100,16 @@
         </label>
 
         <div class="notification-wrap">
-          <button class="icon-button notification-button" type="button" data-notifications aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications">
+          <button class="icon-button notification-button" type="button" data-notifications aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications{% if all_notifications_unread_count %}, {{ all_notifications_unread_count }} unread{% endif %}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+            {% if all_notifications_unread_count %}<span class="notification-unread-count">{{ all_notifications_unread_count }}</span>{% endif %}
           </button>
           <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
-            <h2>Notifications{% if maintenance_unread_count %} ({{ maintenance_unread_count }}){% endif %}</h2>
+            <h2>Notifications{% if all_notifications_unread_count %} ({{ all_notifications_unread_count }}){% endif %}</h2>
             {% for notification in maintenance_notifications %}<p>{{ notification.get_event_display }}: {{ notification.window.title }} ({{ notification.created_at }})</p>{% empty %}<p>No notifications.</p>{% endfor %}
-            {% if maintenance_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button type="submit">Mark all as read</button></form>{% endif %}
+            {% for notification in training_notifications %}<div>{% if notification.cancelled_at or not notification.schedule %}<p>{{ notification.title }}: {{ notification.training_name }}</p>{% else %}<form method="post" action="{% url 'game:notification-open' notification.pk %}">{% csrf_token %}<button type="submit">{{ notification.title }}: {{ notification.training_name }}</button></form>{% endif %}</div>{% empty %}{% if not maintenance_notifications %}<p>No notifications.</p>{% endif %}{% endfor %}
+            <a href="{% url 'game:notifications' %}">View all notifications</a>
+            {% if all_notifications_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button type="submit">Mark all as read</button></form>{% endif %}
           </section>
         </div>
 

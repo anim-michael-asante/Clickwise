@@ -1,0 +1,35 @@
+{% extends 'game/base_app.html' %}
+{% block content %}
+<main class="dashboard-main">
+  <header class="page-header"><div><h1>Schedule training</h1><p>Assign a learning lab to participants in {{ organization.name }}.</p></div></header>
+  <section class="dashboard-card" aria-labelledby="new-schedule-heading">
+    <h2 id="new-schedule-heading">New training</h2>
+    <form method="post" action="{% url 'game:training-schedules' %}">
+      {% csrf_token %}<input type="hidden" name="action" value="create">
+      {{ form.non_field_errors }}
+      {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+      <button type="submit" class="button button-primary">Schedule training</button>
+    </form>
+  </section>
+  <section class="dashboard-card" aria-labelledby="schedules-heading">
+    <h2 id="schedules-heading">Scheduled training</h2>
+    {% for schedule in schedules %}
+      <article class="dashboard-card" aria-label="{{ schedule.lab.title }} schedule">
+        <h3>{{ schedule.lab.title }}</h3>
+        <p>{{ schedule.get_status_display }} · {{ schedule.scheduled_at|date:'DATETIME_FORMAT' }}</p>
+        <p>Assigned: {% for assignment in schedule.assignments.all %}{{ assignment.membership.user.get_full_name|default:assignment.membership.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}No participants{% endfor %}</p>
+        <details><summary>Edit schedule</summary>
+          <form method="post" action="{% url 'game:training-schedules' %}">
+            {% csrf_token %}<input type="hidden" name="action" value="edit"><input type="hidden" name="schedule_id" value="{{ schedule.pk }}">
+            {{ schedule.edit_form.non_field_errors }}
+            {% for field in schedule.edit_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+            <button type="submit">Save changes</button>
+          </form>
+        </details>
+        {% if schedule.status == 'scheduled' %}<form method="post" action="{% url 'game:training-schedules' %}">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="schedule_id" value="{{ schedule.pk }}"><button type="submit">Cancel training</button></form>{% endif %}
+        <form method="post" action="{% url 'game:training-schedules' %}">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="schedule_id" value="{{ schedule.pk }}"><button type="submit">Delete schedule</button></form>
+      </article>
+    {% empty %}<p>No training is scheduled yet.</p>{% endfor %}
+  </section>
+</main>
+{% endblock %}

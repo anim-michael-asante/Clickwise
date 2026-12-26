@@ -1,0 +1,175 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from learn.models import EmailLab
+
+from .models import (
+    Organization,
+    OrganizationMembership,
+    Plan,
+    TrainingNotification,
+    TrainingSchedule,
+)
+from .tasks import dispatch_training_notifications
+
+
+class TrainingNotificationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        user_model = get_user_model()
+        cls.plan = Plan.objects.get(code='free')
+        cls.admin = user_model.objects.create_user(
+            username='training_admin', password='test-password', is_staff=True,
+        )
+        cls.org = Organization.objects.create(name='Northwind', plan=cls.plan, created_by=cls.admin)
+        cls.other_org = Organization.objects.create(name='Contoso', plan=cls.plan, created_by=cls.admin)
+        OrganizationMembership.objects.create(
+            organization=cls.org, user=cls.admin, role=OrganizationMembership.Role.ADMIN,
+        )
+        cls.assigned = user_model.objects.create_user(username='assigned', password='test-password')
+        cls.unassigned = user_model.objects.create_user(username='unassigned', password='test-password')
+        cls.outsider = user_model.objects.create_user(username='outsider', password='test-password')
+        cls.assigned_membership = OrganizationMembership.objects.create(
+            organization=cls.org, user=cls.assigned,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        OrganizationMembership.objects.create(
+            organization=cls.org, user=cls.unassigned,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        OrganizationMembership.objects.create(
+            organization=cls.other_org, user=cls.outsider,
+            role=OrganizationMembership.Role.PARTICIPANT,
+        )
+        cls.lab = EmailLab.objects.create(
+            slug='training-notice-lab', title='Invoice review practice',
+            difficulty=EmailLab.Difficulty.EASY, is_phishing=True,
+            category='Invoices', sender_name='Billing team',
+            sender_email='billing@training.test', subject='Review invoice',
+            body_html='<p>Review this invoice.</p>', correct_verdict='phishing',
+            explanation='Check the sender.', safe_action='Use the known portal.',
+            is_active=True,
+        )
+
+    def make_schedule(self, scheduled_at=None):
+        schedule = TrainingSchedule.objects.create(
+            organization=self.org, lab=self.lab, created_by=self.admin,
+            scheduled_at=scheduled_at or timezone.now() + timedelta(days=1),
+        )
+        schedule.assigned_members.add(self.assigned_membership)
+        return schedule
+
+    def test_only_assigned_user_in_organization_is_notified(self):
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        self.assertQuerySetEqual(
+            TrainingNotification.objects.values_list('recipient_id', flat=True),
+            [self.assigned.pk],
+        )
+
+    def test_admin_schedule_creation_persists_assignments_and_notifies(self):
+        self.client.force_login(self.admin)
+        start = timezone.now() + timedelta(days=2)
+        response = self.client.post('/dashboard/training/schedules/', {
+            'action': 'create',
+            'lab': self.lab.pk,
+            'memberships': [self.assigned_membership.pk],
+            'scheduled_at': timezone.localtime(start).strftime('%Y-%m-%dT%H:%M'),
+        })
+        self.assertRedirects(response, '/dashboard/training/schedules/', fetch_redirect_response=False)
+        schedule = TrainingSchedule.objects.get(organization=self.org, lab=self.lab)
+        self.assertTrue(schedule.assignments.filter(membership=self.assigned_membership).exists())
+        self.assertTrue(TrainingNotification.objects.filter(schedule=schedule, recipient=self.assigned).exists())
+
+    def test_running_dispatch_twice_does_not_duplicate(self):
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        dispatch_training_notifications(schedule.pk)
+        self.assertEqual(TrainingNotification.objects.filter(schedule=schedule).count(), 1)
+
+    def test_notifications_page_shows_training_name_and_schedule_time(self):
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        self.client.force_login(self.assigned)
+        response = self.client.get('/dashboard/notifications/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Invoice review practice')
+        self.assertContains(response, timezone.localtime(schedule.scheduled_at).strftime('%b'))
+
+    def test_click_marks_read_redirects_to_lab_and_lowers_unread_count(self):
+        schedule = self.make_schedule(timezone.now() - timedelta(minutes=1))
+        dispatch_training_notifications(schedule.pk)
+        notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
+        self.client.force_login(self.assigned)
+        response = self.client.post(f'/dashboard/notifications/{notice.pk}/open/')
+        self.assertRedirects(response, f'/learn/labs/{self.lab.slug}/', fetch_redirect_response=False)
+        notice.refresh_from_db()
+        self.assertIsNotNone(notice.read_at)
+        page = self.client.get('/dashboard/notifications/')
+        self.assertEqual(page.context['training_unread_count'], 0)
+
+    def test_another_users_notification_is_not_openable_or_marked_read(self):
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
+        self.client.force_login(self.unassigned)
+        response = self.client.post(f'/dashboard/notifications/{notice.pk}/open/')
+        self.assertEqual(response.status_code, 404)
+        notice.refresh_from_db()
+        self.assertIsNone(notice.read_at)
+
+    def test_non_admin_cannot_schedule(self):
+        self.client.force_login(self.unassigned)
+        response = self.client.get('/dashboard/training/schedules/')
+        self.assertIn(response.status_code, (403, 404))
+
+    def test_edit_updates_notice_cancel_notifies_and_delete_removes_link(self):
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
+        revised_time = timezone.now() + timedelta(days=3)
+        self.client.force_login(self.admin)
+        response = self.client.post('/dashboard/training/schedules/', {
+            'action': 'edit',
+            'schedule_id': schedule.pk,
+            'lab': self.lab.pk,
+            'memberships': [self.assigned_membership.pk],
+            'scheduled_at': timezone.localtime(revised_time).strftime('%Y-%m-%dT%H:%M'),
+        })
+        self.assertRedirects(response, '/dashboard/training/schedules/', fetch_redirect_response=False)
+        notice.refresh_from_db()
+        self.assertEqual(TrainingNotification.objects.filter(schedule=schedule).count(), 1)
+        self.assertEqual(notice.scheduled_at, TrainingSchedule.objects.get(pk=schedule.pk).scheduled_at)
+        response = self.client.post('/dashboard/training/schedules/', {
+            'action': 'cancel', 'schedule_id': schedule.pk,
+        })
+        self.assertRedirects(response, '/dashboard/training/schedules/', fetch_redirect_response=False)
+        notice.refresh_from_db()
+        self.assertEqual(notice.title, 'Training cancelled')
+        self.assertIsNotNone(notice.cancelled_at)
+        response = self.client.post('/dashboard/training/schedules/', {
+            'action': 'delete', 'schedule_id': schedule.pk,
+        })
+        self.assertRedirects(response, '/dashboard/training/schedules/', fetch_redirect_response=False)
+        notice.refresh_from_db()
+        self.assertIsNone(notice.schedule_id)
+        self.client.force_login(self.assigned)
+        response = self.client.post(f'/dashboard/notifications/{notice.pk}/open/')
+        self.assertRedirects(response, '/dashboard/notifications/', fetch_redirect_response=False)
+
+    @override_settings(TIME_ZONE='Pacific/Auckland')
+    def test_prestart_view_displays_configured_local_timezone(self):
+        start = timezone.now() + timedelta(days=1)
+        schedule = self.make_schedule(start)
+        dispatch_training_notifications(schedule.pk)
+        notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
+        self.client.force_login(self.assigned)
+        response = self.client.post(f'/dashboard/notifications/{notice.pk}/open/')
+        self.assertEqual(response.status_code, 200)
+        local_start = timezone.localtime(start, timezone.get_current_timezone())
+        self.assertContains(response, local_start.strftime('%b'))
+        self.assertContains(response, local_start.strftime('%Z'))

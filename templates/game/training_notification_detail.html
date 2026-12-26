@@ -1,0 +1,8 @@
+{% extends 'game/base_app.html' %}
+{% block content %}
+<main class="dashboard-main">
+  <header class="page-header"><div><h1>{{ notification.training_name }}</h1><p>This training starts {{ notification.scheduled_at|date:'DATETIME_FORMAT' }} ({{ notification.scheduled_at|date:'T' }}).</p></div></header>
+  <p>The lab will be available when the scheduled time arrives.</p>
+  <a href="{% url 'game:notifications' %}">Back to notifications</a>
+</main>
+{% endblock %}
