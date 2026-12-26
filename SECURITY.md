@@ -18,7 +18,7 @@ repository has no published release tags or maintained release branches.
 | Tagged releases | None published |
 
 The repository documents Python 3.13 as its development environment and pins
-Django 6.1.3 in `requirements.txt`. No broader Python or Django compatibility
+Django 6.1.4 in `requirements.txt`. No broader Python or Django compatibility
 range is currently declared; compatibility outside those documented versions
 is not promised.
 
@@ -30,9 +30,9 @@ repository's **Security** tab, or visit
 This route depends on private vulnerability reporting being enabled for the
 repository.
 
-**Alternative:** email `<<SECURITY_CONTACT_EMAIL>>`. If a PGP key is available,
-its fingerprint will be listed here: `<<PGP_KEY_FINGERPRINT_OR_NONE>>`. Do not
-send encrypted material unless the maintainer has published a verified key.
+If private vulnerability reporting is unavailable, contact the repository
+maintainer through a privately listed GitHub contact method. Do not use a
+public issue, pull request, or discussion to report a security problem.
 
 > **Please do not open a public issue, pull request, or discussion for a
 > security problem.** Do not include exploit details or sensitive information
@@ -239,16 +239,8 @@ Dependabot alerts and security updates, CodeQL code scanning, secret scanning
 with push protection, `pip-audit`, Bandit, Semgrep, and Gitleaks. Enable and
 review these controls in GitHub and CI before relying on them.
 
-## Maintainer Placeholders
-
-Replace these before publishing the policy:
-
-- `<<SECURITY_CONTACT_EMAIL>>`
-- `<<PGP_KEY_FINGERPRINT_OR_NONE>>`
-- `<<LICENSE_URL_OR_FILE>>` (the repository currently has no license file)
-
 ---
 
-- Last updated: 2026-12-10
-- License: `<<LICENSE_URL_OR_FILE>>`
+- Last updated: 2026-12-26
+- License: All rights reserved; no open-source license is granted.
 - **Train your eye. Catch the phish.**
