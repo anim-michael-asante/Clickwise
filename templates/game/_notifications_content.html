@@ -1,9 +1,9 @@
 <div class="notifications-toolbar">
   <nav class="notification-tabs" aria-label="Filter notifications">
     <a href="{% url 'game:notifications' %}?side={{ notification_side }}"{% if active_notification_tab == 'all' %} aria-current="page"{% endif %}>All <span>{{ notification_total_count }}</span></a>
-    <a href="{% url 'game:notifications' %}?side={{ notification_side }}&amp;tab=unread"{% if active_notification_tab == 'unread' %} aria-current="page"{% endif %}>Unread <span>{{ notification_unread_count }}</span></a>
+    <a href="{% url 'game:notifications' %}?side={{ notification_side }}&amp;tab=unread"{% if active_notification_tab == 'unread' %} aria-current="page"{% endif %}>Unread <span data-notification-unread-total>{{ notification_unread_count }}</span></a>
   </nav>
-  <form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<input type="hidden" name="side" value="{{ notification_side }}"><button class="notification-action-button" type="submit"{% if not notification_unread_count %} disabled{% endif %}>Mark all as read</button></form>
+  <form method="post" action="{% url 'maintenance:notifications-read' %}" data-notifications-mark-all>{% csrf_token %}<input type="hidden" name="side" value="{{ notification_side }}"><button class="notification-action-button" type="submit"{% if not notification_unread_count %} disabled{% endif %}>Mark all as read</button></form>
 </div>
 <section class="dashboard-card notifications-card" aria-label="Your notifications">
   {% if notification_items %}

@@ -1,0 +1,18 @@
+<div class="notification-wrap notification-bell-wrap">
+  <button class="notification-bell-button{% if bell_side == 'participant' %} is-dark{% endif %}" type="button" data-notification-bell aria-expanded="false" aria-controls="{{ bell_panel_id }}" aria-label="Notifications{% if all_notifications_unread_count %}, {{ all_notifications_unread_count }} unread{% endif %}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+    {% if all_notifications_unread_count %}<span class="notification-unread-count" data-notification-badge>{% if all_notifications_unread_count > 9 %}9+{% else %}{{ all_notifications_unread_count }}{% endif %}</span>{% else %}<span class="notification-unread-count" data-notification-badge hidden></span>{% endif %}
+  </button>
+  <section class="notification-popover notification-panel" id="{{ bell_panel_id }}" aria-label="Notifications" hidden data-notification-panel>
+    <header class="notification-panel-header">
+      <h2>Notifications <span data-notification-count{% if not all_notifications_unread_count %} hidden{% endif %}>({{ all_notifications_unread_count }})</span></h2>
+      <form method="post" action="{% url 'maintenance:notifications-read' %}" data-notifications-mark-all>
+        {% csrf_token %}<input type="hidden" name="side" value="{{ bell_side }}"><button class="notification-action-button" type="submit"{% if not all_notifications_unread_count %} disabled{% endif %}>Mark all as read</button>
+      </form>
+    </header>
+    <div class="notification-panel-scroll">
+      {% if latest_notifications %}{% include 'game/_notification_rows.html' with notification_groups=latest_notification_groups notification_side=bell_side notification_dropdown=True %}{% else %}<p class="notification-empty">You’re all caught up</p>{% endif %}
+    </div>
+    <footer class="notification-panel-footer"><a href="{% url 'game:notifications' %}?side={{ bell_side }}">View all notifications</a></footer>
+  </section>
+</div>

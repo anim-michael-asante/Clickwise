@@ -116,13 +116,40 @@ class TrainingNotificationTests(TestCase):
         self.assertEqual(response.context['notification_unread_count'], 2)
         self.assertEqual(response.context['notification_total_count'], 2)
         self.assertEqual(len(response.context['latest_notifications']), 2)
-        self.assertContains(response, 'notification-unread-count">2<')
+        self.assertContains(response, 'data-notification-badge>2</span>')
         self.assertContains(response, 'Database maintenance')
         self.assertContains(response, 'Invoice review practice')
         participant_home = self.client.get('/dashboard/practice/')
         self.assertEqual(participant_home.context['all_notifications_unread_count'], 2)
         self.assertContains(participant_home, 'notification-popover')
-        self.assertContains(participant_home, 'notification-unread-count">2<')
+        self.assertContains(participant_home, 'data-notification-badge>2</span>')
+
+    def test_shared_bell_badge_formats_zero_two_and_twelve_unread(self):
+        self.client.force_login(self.assigned)
+        zero = self.client.get('/dashboard/practice/')
+        self.assertEqual(zero.context['all_notifications_unread_count'], 0)
+        self.assertContains(zero, 'aria-label="Notifications"')
+        self.assertContains(zero, 'data-notification-badge hidden')
+
+        self.make_maintenance_notice(self.assigned)
+        self.make_maintenance_notice(self.assigned)
+        two = self.client.get('/dashboard/practice/')
+        self.assertEqual(two.context['all_notifications_unread_count'], 2)
+        self.assertContains(two, 'aria-label="Notifications, 2 unread"')
+        self.assertContains(two, 'data-notification-badge>2</span>')
+
+        for index in range(10):
+            TrainingNotification.objects.create(
+                recipient=self.assigned,
+                title='Training scheduled',
+                training_name=f'Practice lab {index}',
+                scheduled_at=timezone.now() + timedelta(days=index + 1),
+            )
+        twelve = self.client.get('/dashboard/practice/')
+        self.assertEqual(twelve.context['all_notifications_unread_count'], 12)
+        self.assertContains(twelve, 'aria-label="Notifications, 12 unread"')
+        self.assertContains(twelve, 'data-notification-badge>9+</span>')
+        self.assertContains(twelve, 'Notifications <span data-notification-count>(12)</span>')
 
     def test_clicking_maintenance_notice_marks_read_and_opens_its_details(self):
         notice = self.make_maintenance_notice(self.assigned)

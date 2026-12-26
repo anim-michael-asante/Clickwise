@@ -31,10 +31,7 @@
     </nav>
     <div class="participant-tools" data-tour="points">
       <button class="header-icon-button search-trigger" type="button" aria-label="Search learning paths" data-search-trigger>{% lucide 'search' %}</button>
-      <div class="notification-wrap">
-      <button class="header-icon-button notification-trigger" type="button" aria-label="Notifications{% if all_notifications_unread_count %}, {{ all_notifications_unread_count }} unread{% endif %}" aria-expanded="false" aria-controls="participant-notifications" data-notification-trigger>{% lucide 'bell' %}{% if all_notifications_unread_count %}<span class="notification-unread-count">{{ all_notifications_unread_count }}</span>{% endif %}</button>
-        <div class="notification-popover" id="participant-notifications" hidden data-notification-popover><header class="notification-panel-header"><h2>Notifications{% if all_notifications_unread_count %} <span>({{ all_notifications_unread_count }})</span>{% endif %}</h2><form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<input type="hidden" name="side" value="participant"><button class="notification-action-button" type="submit"{% if not all_notifications_unread_count %} disabled{% endif %}>Mark all as read</button></form></header><div class="notification-panel-scroll">{% if latest_notifications %}{% include 'game/_notification_rows.html' with notification_groups=latest_notification_groups notification_side='participant' notification_dropdown=True %}{% else %}<p class="notification-empty">You’re all caught up</p>{% endif %}</div><footer class="notification-panel-footer"><a href="{% url 'game:notifications' %}?side=participant">View all notifications</a></footer></div>
-      </div>
+      {% include 'game/_notification_bell.html' with bell_side='participant' bell_panel_id='participant-notification-panel' %}
       <span class="stat-chip points-chip" aria-label="{{ participant_points|default_if_none:0 }} points">{% lucide 'star' %}<strong id="participant-points">{{ participant_points|default_if_none:0 }}</strong></span>
       <span class="stat-chip streak-chip" aria-label="{{ participant_streak|default_if_none:0 }} day streak">{% lucide 'flame' %}<strong id="participant-streak">{{ participant_streak|default_if_none:0 }}</strong></span>
       <details class="avatar-menu">
@@ -66,6 +63,7 @@
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/htmx-config.js' %}" defer></script>
   {% block page_scripts %}<script src="{% static 'js/learn.js' %}" defer></script>{% endblock %}
+  <script src="{% static 'js/notifications.js' %}?v=notifications-3" defer></script>
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
   {% if tour_bootstrap %}<script src="{% static 'js/tour.js' %}" defer></script>{% endif %}
 </body>

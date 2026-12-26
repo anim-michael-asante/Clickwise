@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -625,7 +626,7 @@ class DashboardDataTests(TestCase):
         self.client.force_login(self.admin)
         response = self.client.get(reverse('game:dashboard'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'class="team-league-grid needs-teams"')
+        self.assertContains(response, 'class="dashboard-columns"')
         self.assertNotContains(response, 'League table')
         self.assertContains(response, 'Create a team')
         self.assertContains(response, 'app.css?v=dashboard-maintenance-2')
@@ -673,8 +674,52 @@ class DashboardDataTests(TestCase):
         self.assertEqual(response.context['stats']['scenarios'], 0)
         self.assertEqual(response.context['dashboard_data']['scenarios'], [])
         self.assertContains(response, 'Create a workspace')
-        self.assertContains(response, 'class="team-league-grid needs-workspace"')
+        self.assertContains(response, 'class="dashboard-columns"')
         self.assertNotContains(response, 'League table')
+
+    def test_dashboard_lab_stats_use_scored_lab_completions_and_accuracy(self):
+        now = timezone.now()
+        for suffix, verdict, score in (('correct', 'phishing', 9), ('missed', 'legitimate', 0)):
+            lab = EmailLab.objects.create(
+                slug=f'dashboard-{suffix}-lab',
+                title=f'Dashboard {suffix} lab',
+                difficulty=EmailLab.Difficulty.EASY,
+                is_phishing=True,
+                category='Dashboard test',
+                sender_name='Example team',
+                sender_email='team@dashboard.test',
+                subject='A test message',
+                body_html='<p>Review this fictional message.</p>',
+                correct_verdict='phishing',
+                explanation='Check the sender.',
+                safe_action='Use the known service.',
+                is_active=True,
+            )
+            LabAttempt.objects.create(
+                user=self.participant,
+                lab=lab,
+                organization=self.organization,
+                verdict=verdict,
+                score=score,
+                status=LabAttempt.Status.COMPLETED,
+                completed_at=now,
+                is_scored=True,
+            )
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('game:dashboard'))
+        self.assertEqual(response.context['stats']['lab_completions'], 2)
+        self.assertEqual(response.context['stats']['lab_accuracy'], 50.0)
+        self.assertContains(response, 'Labs completed')
+        self.assertContains(response, '50.0%')
+        self.assertContains(response, 'Dashboard correct lab')
+
+    def test_dashboard_layout_stacks_without_overflow_on_smaller_viewports(self):
+        stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'css' / 'app.css'
+        css = stylesheet.read_text(encoding='utf-8')
+        self.assertIn('grid-template-columns: repeat(4, minmax(0, 1fr))', css)
+        self.assertIn('@media (max-width: 820px) { .dashboard-columns { grid-template-columns: minmax(0, 1fr); } }', css)
+        self.assertIn('@media (max-width: 600px)', css)
+        self.assertIn('.dashboard-stat-grid { grid-template-columns: minmax(0, 1fr)', css)
 
     def test_dashboard_denies_authenticated_non_staff_users(self):
         user = get_user_model().objects.create_user(
