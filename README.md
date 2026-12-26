@@ -27,7 +27,7 @@ learning content.
 
 ## Requirements
 
-- Python compatible with Django 6.1.3 (see `requirements.txt`).
+- Python 3.13 (see the pinned dependencies in `requirements.txt`).
 - SQLite is the configured local-development database. Production database and
   shared cache configuration are deployment-specific.
 
@@ -39,7 +39,7 @@ Run these commands from the repository root in PowerShell:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-$env:DJANGO_DEBUG = "true"
+Copy-Item .env.example .env
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -50,7 +50,9 @@ staff can use `/admin/` and the staff dashboard at `/dashboard/`. No demo users,
 workspaces, or training content are inserted by migrations.
 
 On macOS or Linux, activate the environment with `source .venv/bin/activate`
-and set `DJANGO_DEBUG=true` in the shell before running Django commands.
+and copy `.env.example` to `.env`. The example enables local debug settings and
+contains no secret. Django generates a local development key when no key is
+set. Never use that configuration in production.
 
 ## Maintenance operations
 
@@ -122,6 +124,9 @@ python manage.py check
 python manage.py test
 ```
 
+GitHub Actions runs the Django test suite with SQLite on pull requests to
+`main` and pushes to `main`. The same test command runs locally.
+
 ## Production configuration
 
 Set `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, a shared
@@ -135,3 +140,8 @@ and [Security policy](SECURITY.md) for configuration and security details.
 - [Project documentation](documentation.md)
 - [Progress log](progress.md)
 - [Security policy](SECURITY.md)
+
+## License
+
+All rights are reserved. This repository does not grant an open-source license
+or permission to reuse, modify, or distribute its contents.
