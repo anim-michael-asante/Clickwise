@@ -33,10 +33,11 @@ class SignUpAndOnboardingTourTests(TestCase):
         data.update(overrides)
         return data
 
-    def test_signup_creates_user_and_profile_and_authenticates(self):
+    def test_signup_creates_user_and_profile_without_revealing_account_state(self):
         response = self.client.post(reverse('signup'), self.signup_data())
 
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('signup'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
         user = User.objects.get(username='avery.lee_7')
         self.assertEqual(user.first_name, 'Avery')
         self.assertEqual(user.last_name, 'Lee')
@@ -45,7 +46,7 @@ class SignUpAndOnboardingTourTests(TestCase):
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
         self.assertEqual(UserProfile.objects.get(user=user).middle_name, 'Morgan')
-        self.assertEqual(str(self.client.session['_auth_user_id']), str(user.pk))
+        self.assertContains(self.client.get(reverse('signup')), 'If your sign-up details were accepted, you can sign in now.')
 
 
     def setUp(self):
@@ -242,21 +243,34 @@ class SignUpAndOnboardingTourTests(TestCase):
         data = self.signup_data(middle_name='')
         response = self.client.post(reverse('signup'), data)
 
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('signup'), fetch_redirect_response=False)
         user = User.objects.get(username='avery.lee_7')
         self.assertEqual(UserProfile.objects.get(user=user).middle_name, '')
 
     def test_username_is_unique_without_case_sensitivity(self):
         User.objects.create_user(username='Avery.Lee_7', password='River!Cedar_927')
 
-        response = self.client.post(
+        duplicate_response = self.client.post(
             reverse('signup'),
             self.signup_data(username='avery.lee_7'),
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'That username is already taken.')
+        self.assertRedirects(duplicate_response, reverse('signup'), fetch_redirect_response=False)
         self.assertEqual(User.objects.count(), 1)
+
+        fresh_client = Client()
+        accepted_response = fresh_client.post(
+            reverse('signup'),
+            self.signup_data(username='another.learner'),
+        )
+        self.assertEqual(duplicate_response.status_code, accepted_response.status_code)
+        self.assertEqual(duplicate_response['Location'], accepted_response['Location'])
+        duplicate_landing = self.client.get(duplicate_response['Location'])
+        accepted_landing = fresh_client.get(accepted_response['Location'])
+        message = 'If your sign-up details were accepted, you can sign in now.'
+        self.assertContains(duplicate_landing, message)
+        self.assertContains(accepted_landing, message)
+        self.assertEqual(User.objects.count(), 2)
 
     def test_password_confirmation_is_validated_on_the_server(self):
         response = self.client.post(
@@ -269,9 +283,9 @@ class SignUpAndOnboardingTourTests(TestCase):
         self.assertEqual(User.objects.count(), 0)
 
     def test_login_accepts_normalized_username(self):
-        response = self.client.post(reverse('signup'), self.signup_data())
-        self.assertRedirects(response, reverse('home'))
-        self.client.post(reverse('logout'))
+        signup_response = self.client.post(reverse('signup'), self.signup_data())
+        self.assertRedirects(signup_response, reverse('signup'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
 
         response = self.client.post(
             reverse('login'),
