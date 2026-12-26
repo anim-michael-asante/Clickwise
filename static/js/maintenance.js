@@ -1,4 +1,5 @@
 (() => {
+  if (document.body.classList.contains('dashboard-body')) return;
   const target = document.getElementById('maintenance-live-notice');
   if (!target) return;
   const statusUrl = document.body.dataset.maintenanceStatusUrl || '/maintenance/status/';

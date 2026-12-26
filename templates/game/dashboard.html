@@ -6,46 +6,23 @@
 {% block content %}
 <div class="dashboard-page dashboard-refresh">
   <div class="dashboard-content" data-dashboard-content>
-    {% if user.is_superuser %}
+    {% if user.is_superuser and maintenance_current_window or user.is_superuser and maintenance_upcoming_window %}
       <section class="dashboard-maintenance-banner{% if maintenance_current_window %} is-active{% endif %}" aria-label="Maintenance controls">
         <div class="dashboard-maintenance-copy">
-          <strong>{% if maintenance_current_window %}Maintenance is active{% else %}Maintenance{% endif %}</strong>
-          <span>{% if maintenance_current_window %}{{ maintenance_current_window.title }}{% else %}Manage scheduled maintenance windows{% endif %}</span>
+          {% if maintenance_current_window %}
+            <strong>Maintenance is active</strong>
+            <span>{{ maintenance_current_window.title }}</span>
+          {% else %}
+            <strong>Upcoming maintenance</strong>
+            <span>{{ maintenance_upcoming_window.title }} starts {{ maintenance_upcoming_window.start_at|date:'M j, P' }}</span>
+          {% endif %}
         </div>
         <div class="dashboard-maintenance-actions">
-          <a class="secondary-button" href="{% url 'maintenance:control' %}">Manage</a>
+          <a class="secondary-button" href="{% url 'maintenance:control' %}">Manage maintenance</a>
           {% if maintenance_current_window %}<form method="post" action="{% url 'maintenance:control' %}" data-confirm-submit="End maintenance now? Participant access will resume immediately.">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ maintenance_current_window.id }}"><button class="danger-button" type="submit">End now</button></form>{% endif %}
         </div>
       </section>
     {% endif %}
-
-    <header class="dashboard-page-heading">
-      {% if organization %}
-        <details class="dashboard-user-create dashboard-add-user"{% if participant_form.errors or existing_participant_form.errors %} open{% endif %}>
-          <summary class="primary-button">Add a new user</summary>
-          <div class="dashboard-add-user-panel">
-            <form method="post" action="{% url 'game:user-create' %}">
-              {% csrf_token %}
-              <h2>Add a new user</h2>
-              <p class="dashboard-user-hint">Set the account’s initial password. No email invitation is sent.</p>
-              {% if participant_form.non_field_errors %}<div class="field-error">{{ participant_form.non_field_errors }}</div>{% endif %}
-              <div class="dashboard-user-fields">
-                {% for field in participant_form %}<div class="team-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>{% endfor %}
-              </div>
-              <button class="primary-button" type="submit" data-loading-text="Adding…">Add user</button>
-            </form>
-            {% if available_existing_user_count %}
-              <form method="post" action="{% url 'game:user-attach' %}">
-                {% csrf_token %}<h2>Add an existing account</h2>
-                {% if existing_participant_form.non_field_errors %}<div class="field-error">{{ existing_participant_form.non_field_errors }}</div>{% endif %}
-                <div class="team-field"><label for="{{ existing_participant_form.user.id_for_label }}">{{ existing_participant_form.user.label }}</label>{{ existing_participant_form.user }}{% for error in existing_participant_form.user.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
-                <button class="secondary-button" type="submit" data-loading-text="Adding…">Add account</button>
-              </form>
-            {% endif %}
-          </div>
-        </details>
-      {% endif %}
-    </header>
 
     <section class="dashboard-stat-grid" data-tour="admin-dashboard" aria-label="Workspace summary">
       <article class="dashboard-stat-card" data-tour="admin-participants">
@@ -108,7 +85,7 @@
         {% if dashboard_data.recent_activity %}
           <ol class="dashboard-activity-list">
             {% for activity in dashboard_data.recent_activity %}
-              <li class="dashboard-activity-row"><span class="dashboard-activity-mark" aria-hidden="true">{% if activity.kind == 'Email Safety Lab' %}✓{% else %}↗{% endif %}</span><div class="dashboard-activity-copy"><strong>{{ activity.name }}</strong><span>{{ activity.kind }} · {{ activity.item }}</span></div><span class="dashboard-activity-result">{{ activity.result }} · {{ activity.points }} pts</span><time datetime="{{ activity.occurred_at|date:'c' }}" title="{{ activity.occurred_at|date:'DATETIME_FORMAT' }}">{{ activity.occurred_at|date:'M j, P' }}</time></li>
+              <li class="dashboard-activity-row"><span class="dashboard-activity-mark is-{{ activity.outcome }}" aria-hidden="true">{% if activity.outcome == 'correct' %}✓{% elif activity.outcome == 'partial' %}⚠{% else %}×{% endif %}</span><div class="dashboard-activity-copy"><strong>{{ activity.name }}</strong><span>{{ activity.kind }} · {{ activity.item }}</span><div class="dashboard-activity-meta"><span class="dashboard-activity-result">{{ activity.result }} · {{ activity.points }} pts</span><time datetime="{{ activity.occurred_at|date:'c' }}" title="{{ activity.occurred_at|date:'DATETIME_FORMAT' }}">{{ activity.occurred_at|date:'M j, P' }}</time></div></div></li>
             {% endfor %}
           </ol>
         {% else %}<p class="dashboard-activity-empty">No recent activity yet. Completed labs and practice rounds will appear here.</p>{% endif %}

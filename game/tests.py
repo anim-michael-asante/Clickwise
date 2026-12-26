@@ -1,8 +1,10 @@
 from pathlib import Path
 from unittest.mock import patch
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse
@@ -11,6 +13,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from learn.models import EmailLab, LabAttempt
+from maintenance.models import MaintenanceWindow
+from maintenance.services import invalidate_window_cache
 
 from .views import staff_required
 from .models import (
@@ -622,6 +626,14 @@ class DashboardDataTests(TestCase):
             kind=Scenario.Kind.PHISHING,
         )
 
+    def setUp(self):
+        cache.clear()
+
+    def make_superuser(self):
+        self.admin.is_superuser = True
+        self.admin.save(update_fields=('is_superuser',))
+        self.client.force_login(self.admin)
+
     def test_workspace_without_teams_has_no_duplicate_empty_league_panel(self):
         self.client.force_login(self.admin)
         response = self.client.get(reverse('game:dashboard'))
@@ -629,7 +641,76 @@ class DashboardDataTests(TestCase):
         self.assertContains(response, 'class="dashboard-columns"')
         self.assertNotContains(response, 'League table')
         self.assertContains(response, 'Create a team')
-        self.assertContains(response, 'app.css?v=dashboard-refresh-3')
+        self.assertContains(response, 'app.css?v=dashboard-refresh-4')
+
+    def test_dashboard_header_add_user_action_keeps_both_existing_forms(self):
+        get_user_model().objects.create_user(
+            username='available_existing_account',
+            password='test-only-password',
+        )
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('game:dashboard'))
+        self.assertContains(response, '<summary class="primary-button">Add a new user</summary>')
+        self.assertContains(response, 'action="/dashboard/users/create/"')
+        self.assertContains(response, 'action="/dashboard/users/attach/"')
+        self.assertLess(
+            response.content.index(b'class="search-field"'),
+            response.content.index(b'<summary class="primary-button">Add a new user</summary>'),
+        )
+
+    def test_dashboard_shows_maintenance_banner_only_for_active_or_upcoming(self):
+        self.make_superuser()
+        dashboard_url = reverse('game:dashboard')
+        self.assertNotContains(self.client.get(dashboard_url), 'dashboard-maintenance-banner')
+
+        upcoming_start = timezone.now() + timedelta(hours=2)
+        upcoming = MaintenanceWindow.objects.create(
+            title='Upcoming service work', message='Scheduled work',
+            start_at=upcoming_start, status=MaintenanceWindow.Status.SCHEDULED,
+        )
+        invalidate_window_cache()
+        upcoming_response = self.client.get(dashboard_url)
+        self.assertContains(upcoming_response, 'Upcoming maintenance')
+        self.assertContains(upcoming_response, upcoming.title)
+        self.assertNotContains(upcoming_response, 'End now')
+
+        upcoming.status = MaintenanceWindow.Status.ACTIVE
+        upcoming.start_at = timezone.now() - timedelta(minutes=5)
+        upcoming.save(update_fields=('status', 'start_at', 'updated_at'))
+        invalidate_window_cache()
+        active_response = self.client.get(dashboard_url)
+        self.assertContains(active_response, 'Maintenance is active')
+        self.assertContains(active_response, 'End now')
+        self.assertContains(active_response, 'data-confirm-submit="End maintenance now? Participant access will resume immediately."')
+
+    def test_settings_keeps_manage_maintenance_link_for_superusers(self):
+        self.make_superuser()
+        response = self.client.get(reverse('game:section', args=('settings',)))
+        self.assertContains(response, 'Manage maintenance')
+        self.assertContains(response, reverse('maintenance:control'))
+
+    def test_recent_activity_marks_incorrect_lab_answers_with_incorrect_text_and_icon(self):
+        now = timezone.now()
+        for suffix, verdict, score in (('right', 'phishing', 9), ('wrong', 'legitimate', 0)):
+            lab = EmailLab.objects.create(
+                slug=f'dashboard-outcome-{suffix}', title=f'Outcome {suffix} lab',
+                difficulty=EmailLab.Difficulty.EASY, is_phishing=True,
+                category='Dashboard outcome', sender_name='Example team',
+                sender_email='team@dashboard.test', subject='A test message',
+                body_html='<p>Review this fictional message.</p>', correct_verdict='phishing',
+                explanation='Check the sender.', safe_action='Use the known service.', is_active=True,
+            )
+            LabAttempt.objects.create(
+                user=self.participant, lab=lab, organization=self.organization,
+                verdict=verdict, score=score, status=LabAttempt.Status.COMPLETED,
+                completed_at=now, is_scored=True,
+            )
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('game:dashboard'))
+        self.assertContains(response, 'Incorrect · 0 pts')
+        self.assertContains(response, 'Correct · 9 pts')
+        self.assertContains(response, 'dashboard-activity-mark is-incorrect')
+        self.assertContains(response, 'dashboard-activity-mark is-correct')
 
     def test_dashboard_uses_only_the_admins_workspace_records(self):
         self.client.force_login(self.admin)
@@ -720,6 +801,8 @@ class DashboardDataTests(TestCase):
         self.assertIn('@media (max-width: 820px) { .dashboard-columns { grid-template-columns: minmax(0, 1fr); } }', css)
         self.assertIn('@media (max-width: 600px)', css)
         self.assertIn('.dashboard-stat-grid { grid-template-columns: minmax(0, 1fr)', css)
+        self.assertIn('grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr)', css)
+        self.assertIn('.dashboard-activity-meta { display: flex', css)
 
     def test_dashboard_denies_authenticated_non_staff_users(self):
         user = get_user_model().objects.create_user(

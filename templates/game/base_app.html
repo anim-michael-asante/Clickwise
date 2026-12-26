@@ -11,11 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
   {% if tour_bootstrap %}{% include 'accounts/tour_styles.html' %}{% endif %}
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=dashboard-refresh-3">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=dashboard-refresh-4">
   <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=notifications-4">
   {% block head %}{% endblock %}
 </head>
-<body data-idle-timeout-seconds="900" data-maintenance-status-url="{% url 'maintenance:status' %}">
+<body class="{% if active_section == 'dashboard' %}dashboard-body{% endif %}" data-idle-timeout-seconds="900" data-maintenance-status-url="{% url 'maintenance:status' %}">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Close navigation" hidden></button>
 
@@ -104,6 +104,32 @@
           <kbd aria-hidden="true">/</kbd>
         </label>
 
+        {% if active_section == 'dashboard' and organization %}
+          <details class="dashboard-user-create dashboard-add-user"{% if participant_form.errors or existing_participant_form.errors %} open{% endif %}>
+            <summary class="primary-button">Add a new user</summary>
+            <div class="dashboard-add-user-panel">
+              <form method="post" action="{% url 'game:user-create' %}">
+                {% csrf_token %}
+                <h2>Add a new user</h2>
+                <p class="dashboard-user-hint">Set the account’s initial password. No email invitation is sent.</p>
+                {% if participant_form.non_field_errors %}<div class="field-error">{{ participant_form.non_field_errors }}</div>{% endif %}
+                <div class="dashboard-user-fields">
+                  {% for field in participant_form %}<div class="team-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>{% endfor %}
+                </div>
+                <button class="primary-button" type="submit" data-loading-text="Adding…">Add user</button>
+              </form>
+              {% if available_existing_user_count %}
+                <form method="post" action="{% url 'game:user-attach' %}">
+                  {% csrf_token %}<h2>Add an existing account</h2>
+                  {% if existing_participant_form.non_field_errors %}<div class="field-error">{{ existing_participant_form.non_field_errors }}</div>{% endif %}
+                  <div class="team-field"><label for="{{ existing_participant_form.user.id_for_label }}">{{ existing_participant_form.user.label }}</label>{{ existing_participant_form.user }}{% for error in existing_participant_form.user.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
+                  <button class="secondary-button" type="submit" data-loading-text="Adding…">Add account</button>
+                </form>
+              {% endif %}
+            </div>
+          </details>
+        {% endif %}
+
         {% include 'game/_notification_bell.html' with bell_side='admin' bell_panel_id='admin-notification-panel' %}
 
         <div class="avatar" aria-label="Administrator initials">
@@ -114,7 +140,7 @@
 
     <main class="main-content" id="main-content">
       {% if user.is_superuser and maintenance_current_window and request.resolver_match.namespace != 'maintenance' and request.resolver_match.url_name != 'dashboard' %}<aside class="maintenance-notice" role="status"><strong>Maintenance is active:</strong> {{ maintenance_current_window.title }}<form method="post" action="{% url 'maintenance:control' %}" data-confirm-submit="End maintenance now?">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="window_id" value="{{ maintenance_current_window.id }}"><button type="submit">End now</button></form></aside>{% endif %}
-      <div id="maintenance-live-notice">{% include 'maintenance/notice.html' %}</div>
+      <div id="maintenance-live-notice">{% if active_section != 'dashboard' or not user.is_superuser %}{% include 'maintenance/notice.html' %}{% else %}<span></span>{% endif %}</div>
       {% block content %}{% endblock %}
     </main>
     <div class="toast-region" aria-live="polite" aria-atomic="true"></div>
@@ -122,7 +148,7 @@
 
   <script src="{% static 'js/app.js' %}?v=dashboard-maintenance-3" defer></script>
   <script src="{% static 'js/idle-timeout.js' %}" defer></script>
-  <script src="{% static 'js/maintenance.js' %}" defer></script>
+  <script src="{% static 'js/maintenance.js' %}?v=dashboard-maintenance-4" defer></script>
   <script src="{% static 'js/notifications.js' %}?v=notifications-3" defer></script>
   {% block scripts %}{% endblock %}
   {% if tour_bootstrap %}<script src="{% static 'vendor/htmx.min.js' %}" defer></script><script src="{% static 'js/htmx-config.js' %}" defer></script><script src="{% static 'js/tour.js' %}" defer></script>{% endif %}

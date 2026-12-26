@@ -753,6 +753,11 @@ def _dashboard_context(user):
             'points': training_round.correct_count,
             'occurred_at': training_round.completed_at or training_round.started_at,
             'kind': 'Practice round',
+            'outcome': (
+                'correct' if training_round.correct_count == training_round.attempt_count
+                else 'incorrect' if training_round.correct_count == 0
+                else 'partial'
+            ),
         }
         for training_round in recent_rounds
     ]
@@ -763,10 +768,11 @@ def _dashboard_context(user):
     activity.extend({
         'name': attempt.user.get_full_name().strip() or attempt.user.get_username(),
         'item': attempt.lab.title,
-        'result': 'Correct' if attempt.verdict == attempt.lab.correct_verdict else 'Review',
+        'result': 'Correct' if attempt.verdict == attempt.lab.correct_verdict else 'Incorrect',
         'points': attempt.score,
         'occurred_at': attempt.completed_at or attempt.started_at,
         'kind': 'Email Safety Lab',
+        'outcome': 'correct' if attempt.verdict == attempt.lab.correct_verdict else 'incorrect',
     } for attempt in recent_labs)
     data['recent_activity'] = sorted(
         activity,
