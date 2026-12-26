@@ -85,6 +85,13 @@ class TrainingNotificationTests(TestCase):
         self.assertTrue(schedule.assignments.filter(membership=self.assigned_membership).exists())
         self.assertTrue(TrainingNotification.objects.filter(schedule=schedule, recipient=self.assigned).exists())
 
+    def test_admin_schedule_page_renders_existing_schedules(self):
+        self.make_schedule()
+        self.client.force_login(self.admin)
+        response = self.client.get('/dashboard/training/schedules/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Invoice review practice')
+
     def test_running_dispatch_twice_does_not_duplicate(self):
         schedule = self.make_schedule()
         dispatch_training_notifications(schedule.pk)
