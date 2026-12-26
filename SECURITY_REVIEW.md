@@ -30,6 +30,7 @@ Main HTTP entry points are declared in `config/urls.py`, `game/urls.py`, `learn/
 ### 1. CSV export does not neutralize spreadsheet formulas
 
 - **Status:** Confirmed
+- **Remediation:** Implemented in `reports/views.py`; all CSV rows now pass string cells through formula neutralization. Not runtime-tested.
 - **Severity:** Medium — CVSS 3.1 **4.2** (`AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:L/A:N`)
 - **CWE:** CWE-1236 — Improper Neutralization of Formula Elements in a CSV File
 - **OWASP:** A03:2021 Injection
@@ -42,6 +43,7 @@ Main HTTP entry points are declared in `config/urls.py`, `game/urls.py`, `learn/
 ### 2. Revisiting a completed lab creates unlimited extra attempt rows
 
 - **Status:** Confirmed
+- **Remediation:** Implemented in `learn/views.py`; new attempts are limited to 12 per user/lab per 24-hour cache window, and over-limit revisits return the previous result. Not runtime-tested.
 - **Severity:** Medium — CVSS 3.1 **4.3** (`AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:L`)
 - **CWE:** CWE-400 — Uncontrolled Resource Consumption
 - **OWASP:** A04:2021 Insecure Design
@@ -54,6 +56,7 @@ Main HTTP entry points are declared in `config/urls.py`, `game/urls.py`, `learn/
 ### 3. Signup reveals whether a username is already registered
 
 - **Status:** Confirmed
+- **Remediation:** Implemented in `accounts/views.py` and `templates/auth/signup.html`; accepted and username-collision submissions now receive the same redirect and message, and new accounts require a subsequent login. Not runtime-tested.
 - **Severity:** Low — CVSS 3.1 **4.3** (`AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N`)
 - **CWE:** CWE-204 — Observable Response Discrepancy
 - **OWASP:** A07:2021 Identification and Authentication Failures
@@ -84,16 +87,14 @@ Main HTTP entry points are declared in `config/urls.py`, `game/urls.py`, `learn/
 - **pip-audit:** Installed. A vulnerability database query would contact an external service, which the review rules prohibit; it was not run against a remote vulnerability service. No dependency audit result is claimed.
 - **gitleaks:** Not installed or available on PATH. No history scan result is claimed. `.env` is ignored and untracked; no secret contents were read or printed.
 
-## Not checked and top five fixes
+## Not checked and follow-up hardening
 
 Not checked: a real PostgreSQL deployment, production proxy/TLS and Redis network exposure, a configured mail provider, production access logs and monitoring, dependency vulnerability state from an external database, full Git-history secret scanning, and runtime behavior under concurrent production load. No live system was contacted and no real email was sent.
 
-Top five fixes, in priority order:
+Follow-up actions, in priority order:
 
-1. Neutralize spreadsheet formulas in every CSV text cell and add export regression coverage.
-2. Prevent repeated lab detail visits from creating unbounded completed-user attempt rows.
-3. Remove public username existence disclosure from signup.
-4. Complete dependency and source scanning in an approved offline/local tool configuration, then resolve verified findings.
-5. Validate the real deployment configuration separately, especially database, proxy trust, Redis access, TLS, and mail provider boundaries.
+1. Add regression coverage for CSV formula prefixes, lab-attempt limits, and identical signup responses.
+2. Complete dependency and source scanning in an approved offline/local tool configuration, then resolve verified findings.
+3. Validate the real deployment configuration separately, especially database, proxy trust, Redis access, TLS, and mail provider boundaries.
 
-No fixes were applied. The review stops here pending approval.
+No tests were run. The application changes are ready for review.

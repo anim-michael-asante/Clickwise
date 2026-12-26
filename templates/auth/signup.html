@@ -30,6 +30,12 @@
         <h1 id="form-title">Create your account</h1>
         <p class="form-intro">Start building safer habits with your team.</p>
 
+        {% if messages %}
+          <div class="form-message" role="status" aria-live="polite">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+          </div>
+        {% endif %}
+
         <form class="auth-form" method="post" action="{% url 'signup' %}" data-auth-form="signup" data-signup-wizard novalidate>
           {% csrf_token %}
           {% if form.non_field_errors %}

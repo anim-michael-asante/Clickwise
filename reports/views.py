@@ -498,6 +498,13 @@ class _Echo:
         return value
 
 
+def _safe_csv_cell(value):
+    """Keep spreadsheet applications from evaluating untrusted text as a formula."""
+    if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')):
+        return f"'{value}"
+    return value
+
+
 @reports_staff_required
 @require_GET
 def export_csv(request):
@@ -505,16 +512,20 @@ def export_csv(request):
     if status != 200:
         return HttpResponse('Invalid report filters.', status=400)
     writer = csv.writer(_Echo())
+
+    def write_row(values):
+        return writer.writerow([_safe_csv_cell(value) for value in values])
+
     def rows():
         yield '\ufeff'
-        yield writer.writerow(['Clickwise Admin Report'])
-        yield writer.writerow(['Period', context['date_from'], context['date_to']])
-        yield writer.writerow([])
-        yield writer.writerow(['Metric', 'Value', 'Change'])
+        yield write_row(['Clickwise Admin Report'])
+        yield write_row(['Period', context['date_from'], context['date_to']])
+        yield write_row([])
+        yield write_row(['Metric', 'Value', 'Change'])
         for metric in context['metrics']:
-            yield writer.writerow([metric['label'], f"{metric['display_value']}{metric['unit']}", metric['change']])
-        yield writer.writerow([])
-        yield writer.writerow(['Chart data'])
+            yield write_row([metric['label'], f"{metric['display_value']}{metric['unit']}", metric['change']])
+        yield write_row([])
+        yield write_row(['Chart data'])
         for chart_name, service in (
             ('Accuracy over time', get_accuracy_trend),
             ('Attempts per lab', get_attempts_by_lab),
@@ -527,25 +538,25 @@ def export_csv(request):
                 context['organization_ids'], context['date_from'], context['date_to'],
                 **context['filter_values'],
             )
-            yield writer.writerow([chart_name, chart['summary']])
-            yield writer.writerow(['Name', *[dataset['label'] for dataset in chart['datasets']]])
+            yield write_row([chart_name, chart['summary']])
+            yield write_row(['Name', *[dataset['label'] for dataset in chart['datasets']]])
             for index, label in enumerate(chart['labels']):
-                yield writer.writerow([label, *[dataset['data'][index] for dataset in chart['datasets']]])
-        yield writer.writerow([])
-        yield writer.writerow(['Recent learner activity'])
-        yield writer.writerow(['When', 'User', 'Action', 'Training item', 'Result', 'Points'])
+                yield write_row([label, *[dataset['data'][index] for dataset in chart['datasets']]])
+        yield write_row([])
+        yield write_row(['Recent learner activity'])
+        yield write_row(['When', 'User', 'Action', 'Training item', 'Result', 'Points'])
         for row in context['recent_activity']:
-            yield writer.writerow([row['timestamp'], row['name'], row['action'], row['item_title'], row['result'], row['points']])
-        yield writer.writerow([])
-        yield writer.writerow(['Leaderboard'])
-        yield writer.writerow(['Rank', 'User', 'Points', 'Accuracy', 'Streak', 'Last active'])
+            yield write_row([row['timestamp'], row['name'], row['action'], row['item_title'], row['result'], row['points']])
+        yield write_row([])
+        yield write_row(['Leaderboard'])
+        yield write_row(['Rank', 'User', 'Points', 'Accuracy', 'Streak', 'Last active'])
         for row in context['leaderboard_page'].object_list:
-            yield writer.writerow([row['rank'], row['name'], row['points'], row['accuracy'], row['streak'], row['last_active']])
-        yield writer.writerow([])
-        yield writer.writerow(['At-risk users'])
-        yield writer.writerow(['User', 'Accuracy', 'Last active', 'Reason'])
+            yield write_row([row['rank'], row['name'], row['points'], row['accuracy'], row['streak'], row['last_active']])
+        yield write_row([])
+        yield write_row(['At-risk users'])
+        yield write_row(['User', 'Accuracy', 'Last active', 'Reason'])
         for row in context['at_risk_page'].object_list:
-            yield writer.writerow([row['name'], row['accuracy'], row['last_active'], ', '.join(row['risk_reasons'])])
+            yield write_row([row['name'], row['accuracy'], row['last_active'], ', '.join(row['risk_reasons'])])
     response = StreamingHttpResponse(rows(), content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = 'attachment; filename="clickwise-admin-report.csv"'
     return _set_private_response_headers(response)

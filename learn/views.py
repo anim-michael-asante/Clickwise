@@ -32,6 +32,8 @@ FALLBACK_DECOY_SIGNS = {
     'attachment': ('active-content-attachment', 'Unexpected attachment asks you to enable active content'),
     'header': ('authentication-mismatch', 'Email authentication results disagree'),
 }
+LAB_ATTEMPT_START_LIMIT = 12
+LAB_ATTEMPT_START_WINDOW_SECONDS = 24 * 60 * 60
 
 
 def _verdict_label(verdict):
@@ -246,6 +248,22 @@ def _lab_unlock_state(user):
     return threshold, easy >= threshold, medium >= threshold
 
 
+def _allow_lab_attempt_start(user, lab):
+    key = f'lab-attempt-start:{user.pk}:{lab.pk}'
+    try:
+        if cache.add(key, 1, timeout=LAB_ATTEMPT_START_WINDOW_SECONDS):
+            return True
+        try:
+            count = cache.incr(key)
+        except ValueError:
+            if cache.add(key, 1, timeout=LAB_ATTEMPT_START_WINDOW_SECONDS):
+                return True
+            count = cache.incr(key)
+    except Exception:
+        return False
+    return count <= LAB_ATTEMPT_START_LIMIT
+
+
 @_participant_page
 def labs(request):
     context = _learning_context(request, 'modules')
@@ -295,6 +313,15 @@ def lab_detail(request, slug):
         return redirect('learn:labs')
     attempt = LabAttempt.objects.filter(user=request.user, lab=lab, status=LabAttempt.Status.IN_PROGRESS).first()
     if attempt is None:
+        if not _allow_lab_attempt_start(request.user, lab):
+            previous = LabAttempt.objects.filter(
+                user=request.user,
+                lab=lab,
+                status=LabAttempt.Status.COMPLETED,
+            ).order_by('-completed_at', '-pk').first()
+            if previous:
+                return redirect('learn:lab-result', attempt_id=previous.pk)
+            return HttpResponse('Please try again later.', status=429)
         membership = _participant_membership(request.user)
         # A completed attempt can be retried, but only one result can ever earn points.
         attempt = LabAttempt.objects.create(

@@ -3,7 +3,7 @@ import hmac
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model, login
+from django.contrib.auth import get_user_model
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
@@ -80,21 +80,27 @@ class SignUpView(FormView):
     def form_valid(self, form):
         try:
             with transaction.atomic():
-                user = form.save()
+                form.save()
         except IntegrityError:
             if User._default_manager.filter(
                 username__iexact=form.cleaned_data['username']
             ).exists():
-                form.add_error('username', 'That username is already taken.')
-                return self.form_invalid(form)
+                return self._generic_signup_response()
             raise
 
-        login(
+        return self._generic_signup_response()
+
+    def form_invalid(self, form):
+        if 'username' in form.errors:
+            return self._generic_signup_response()
+        return super().form_invalid(form)
+
+    def _generic_signup_response(self):
+        messages.info(
             self.request,
-            user,
-            backend='django.contrib.auth.backends.ModelBackend',
+            'If your sign-up details were accepted, you can sign in now.',
         )
-        return redirect('home')
+        return redirect('signup')
 
 
 class ClickwiseLoginView(LoginView):
