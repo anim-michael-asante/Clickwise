@@ -629,7 +629,7 @@ class DashboardDataTests(TestCase):
         self.assertContains(response, 'class="dashboard-columns"')
         self.assertNotContains(response, 'League table')
         self.assertContains(response, 'Create a team')
-        self.assertContains(response, 'app.css?v=dashboard-maintenance-2')
+        self.assertContains(response, 'app.css?v=dashboard-refresh-3')
 
     def test_dashboard_uses_only_the_admins_workspace_records(self):
         self.client.force_login(self.admin)
