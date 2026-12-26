@@ -1,0 +1,12 @@
+{% extends 'game/base_app.html' %}
+{% block content %}
+<main class="dashboard-main notification-detail-page">
+  <section class="dashboard-card notification-detail-card">
+    <p class="notification-detail-type">Notification details · {{ notification.time_ago }}</p>
+    <h2>{{ notification.title }}</h2>
+    <p>{{ notification.message }}</p>
+    <time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:'DATETIME_FORMAT' }}</time>
+    <p><a href="{% url 'game:notifications' %}">Back to notifications</a></p>
+  </section>
+</main>
+{% endblock %}

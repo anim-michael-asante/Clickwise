@@ -1,17 +1,21 @@
 {% extends 'game/base_app.html' %}
 {% block content %}
-<main class="dashboard-main">
-  <header class="page-header"><div><h1>Notifications</h1><p>Your training updates.</p></div></header>
-  <section class="dashboard-card" aria-label="Training notifications">
-    {% for notification in training_notifications %}
-      <article class="notification-item">
-        <h2>{{ notification.title }}</h2>
-        <p>{{ notification.training_name }} · {{ notification.scheduled_at|date:'DATETIME_FORMAT' }}</p>
-        {% if notification.cancelled_at or not notification.schedule %}<p>This training was cancelled.</p>
-        {% else %}<form method="post" action="{% url 'game:notification-open' notification.pk %}">{% csrf_token %}<button type="submit">{% if notification.scheduled_at > now %}View start time{% else %}Open training{% endif %}</button></form>{% endif %}
-        {% if notification.read_at %}<span>Read</span>{% else %}<span>Unread</span>{% endif %}
-      </article>
-    {% empty %}<p>You’re all caught up. New training assignments will appear here.</p>{% endfor %}
+<main class="dashboard-main notifications-page">
+  <div class="notifications-toolbar">
+    <nav class="notification-tabs" aria-label="Filter notifications">
+      <a href="{% url 'game:notifications' %}"{% if active_notification_tab == 'all' %} aria-current="page"{% endif %}>All <span>{{ notification_total_count }}</span></a>
+      <a href="{% url 'game:notifications' %}?tab=unread"{% if active_notification_tab == 'unread' %} aria-current="page"{% endif %}>Unread <span>{{ notification_unread_count }}</span></a>
+    </nav>
+    {% if notification_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button class="notification-action-button" type="submit">Mark all as read</button></form>{% endif %}
+  </div>
+  <section class="dashboard-card notifications-card" aria-label="Your notifications">
+    {% if notification_items %}
+      {% include 'game/_notification_rows.html' with notification_items=notification_items %}
+    {% elif active_notification_tab == 'unread' %}
+      <p class="notification-filter-empty">No unread notifications.</p>
+    {% else %}
+      <p class="notification-empty">You’re all caught up. New updates will appear here.</p>
+    {% endif %}
   </section>
 </main>
 {% endblock %}

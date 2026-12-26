@@ -29,6 +29,7 @@ from .forms import (
     TrainingScheduleForm,
     WorkspaceForm,
 )
+from .notification_feed import get_notification_feed, notification_detail_context
 from .models import (
     AttemptRedFlag,
     Organization,
@@ -1020,12 +1021,17 @@ def training_schedules(request):
 
 @login_required
 def notifications(request):
-    items = TrainingNotification.objects.filter(recipient=request.user).select_related(
-        'schedule__lab',
-    )
+    items, unread_count = get_notification_feed(request.user)
+    active_tab = 'unread' if request.GET.get('tab') == 'unread' else 'all'
+    visible_items = [item for item in items if item['unread']] if active_tab == 'unread' else items
     return render(request, 'game/notifications.html', {
-        'training_notifications': items,
-        'now': timezone.now(),
+        'notification_items': visible_items,
+        'latest_notifications': items[:5],
+        'notification_unread_count': unread_count,
+        'all_notifications_unread_count': unread_count,
+        'notification_total_count': len(items),
+        'active_notification_tab': active_tab,
+        'active_section': 'notifications',
         'page_title': 'Notifications',
     })
 
@@ -1050,6 +1056,39 @@ def open_training_notification(request, notification_id):
             'page_title': notice.training_name,
         })
     return redirect('learn:lab-detail', slug=schedule.lab.slug)
+
+
+@login_required
+@require_POST
+def open_notification(request, kind, notification_id):
+    if kind == 'maintenance':
+        from maintenance.models import MaintenanceNotification
+        notice = get_object_or_404(
+            MaintenanceNotification.objects.select_related('window'),
+            pk=notification_id,
+            recipient=request.user,
+        )
+        if notice.read_at is None:
+            notice.read_at = timezone.now()
+            notice.save(update_fields=('read_at',))
+        return render(request, 'game/notification_detail.html', notification_detail_context(kind, notice))
+
+    if kind == 'training':
+        notice = get_object_or_404(
+            TrainingNotification.objects.select_related('schedule__lab'),
+            pk=notification_id,
+            recipient=request.user,
+        )
+        if notice.read_at is None:
+            notice.read_at = timezone.now()
+            notice.save(update_fields=('read_at',))
+        schedule = notice.schedule
+        if schedule and schedule.status == TrainingSchedule.Status.SCHEDULED and not notice.cancelled_at:
+            if timezone.now() >= notice.scheduled_at:
+                return redirect('learn:lab-detail', slug=schedule.lab.slug)
+        return render(request, 'game/notification_detail.html', notification_detail_context(kind, notice))
+
+    raise Http404
 
 
 def _workspace_member_limit_reached(organization):

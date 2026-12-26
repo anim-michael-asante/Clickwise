@@ -25,6 +25,7 @@ urlpatterns = [
     path('training/schedules/', views.training_schedules, name='training-schedules'),
     path('notifications/', views.notifications, name='notifications'),
     path('notifications/<int:notification_id>/open/', views.open_training_notification, name='notification-open'),
+    path('notifications/<str:kind>/<int:notification_id>/open/', views.open_notification, name='notification-open-generic'),
     path('teams/create/', views.create_team, name='team-create'),
     path('teams/<int:team_id>/edit/', views.edit_team, name='team-edit'),
     path('teams/<int:team_id>/join-code/reset/', views.reset_team_join_code, name='team-join-code-reset'),

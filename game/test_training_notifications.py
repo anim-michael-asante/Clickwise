@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from learn.models import EmailLab
+from maintenance.models import MaintenanceNotification, MaintenanceWindow
 
 from .models import (
     Organization,
@@ -92,6 +93,80 @@ class TrainingNotificationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Invoice review practice')
 
+    def make_maintenance_notice(self, recipient, *, created_at=None):
+        window = MaintenanceWindow.objects.create(
+            title='Database maintenance',
+            message='A short service update is planned.',
+            start_at=timezone.now() + timedelta(days=4),
+            status=MaintenanceWindow.Status.SCHEDULED,
+        )
+        values = {'recipient': recipient, 'window': window, 'event': MaintenanceNotification.Event.SCHEDULED}
+        if created_at:
+            values['created_at'] = created_at
+        return MaintenanceNotification.objects.create(**values)
+
+    def test_bell_dropdown_and_notifications_page_share_items_and_unread_count(self):
+        self.make_maintenance_notice(self.assigned)
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        self.client.force_login(self.assigned)
+        response = self.client.get('/dashboard/notifications/')
+        self.assertEqual(response.context['all_notifications_unread_count'], 2)
+        self.assertEqual(response.context['notification_unread_count'], 2)
+        self.assertEqual(response.context['notification_total_count'], 2)
+        self.assertEqual(len(response.context['latest_notifications']), 2)
+        self.assertContains(response, 'notification-unread-count">2<')
+        self.assertContains(response, 'Database maintenance')
+        self.assertContains(response, 'Invoice review practice')
+
+    def test_clicking_maintenance_notice_marks_read_and_opens_its_details(self):
+        notice = self.make_maintenance_notice(self.assigned)
+        self.client.force_login(self.assigned)
+        response = self.client.post(
+            f'/dashboard/notifications/maintenance/{notice.pk}/open/',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'A short service update is planned.')
+        notice.refresh_from_db()
+        self.assertIsNotNone(notice.read_at)
+
+    def test_mark_all_as_read_clears_both_notification_sources(self):
+        maintenance_notice = self.make_maintenance_notice(self.assigned)
+        schedule = self.make_schedule()
+        dispatch_training_notifications(schedule.pk)
+        training_notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
+        self.client.force_login(self.assigned)
+        response = self.client.post('/maintenance/notifications/read/')
+        self.assertRedirects(response, '/dashboard/notifications/', fetch_redirect_response=False)
+        maintenance_notice.refresh_from_db()
+        training_notice.refresh_from_db()
+        self.assertIsNotNone(maintenance_notice.read_at)
+        self.assertIsNotNone(training_notice.read_at)
+
+    def test_notifications_are_scoped_to_the_logged_in_user(self):
+        self.make_maintenance_notice(self.assigned)
+        outsider_notice = self.make_maintenance_notice(self.outsider)
+        outsider_notice.window.title = 'Private maintenance title'
+        outsider_notice.window.save(update_fields=('title',))
+        other_schedule = TrainingSchedule.objects.create(
+            organization=self.other_org,
+            lab=self.lab,
+            created_by=self.admin,
+            scheduled_at=timezone.now() + timedelta(days=2),
+        )
+        other_schedule.assigned_members.add(
+            OrganizationMembership.objects.get(organization=self.other_org, user=self.outsider),
+        )
+        dispatch_training_notifications(other_schedule.pk)
+        private_training = TrainingNotification.objects.get(schedule=other_schedule)
+        private_training.training_name = 'Private training title'
+        private_training.save(update_fields=('training_name',))
+        self.client.force_login(self.assigned)
+        response = self.client.get('/dashboard/notifications/')
+        self.assertContains(response, 'Database maintenance')
+        self.assertNotContains(response, 'Private maintenance title')
+        self.assertEqual(response.context['notification_total_count'], 1)
+
     def test_running_dispatch_twice_does_not_duplicate(self):
         schedule = self.make_schedule()
         dispatch_training_notifications(schedule.pk)
@@ -112,12 +187,12 @@ class TrainingNotificationTests(TestCase):
         dispatch_training_notifications(schedule.pk)
         notice = TrainingNotification.objects.get(schedule=schedule, recipient=self.assigned)
         self.client.force_login(self.assigned)
-        response = self.client.post(f'/dashboard/notifications/{notice.pk}/open/')
+        response = self.client.post(f'/dashboard/notifications/training/{notice.pk}/open/')
         self.assertRedirects(response, f'/learn/labs/{self.lab.slug}/', fetch_redirect_response=False)
         notice.refresh_from_db()
         self.assertIsNotNone(notice.read_at)
         page = self.client.get('/dashboard/notifications/')
-        self.assertEqual(page.context['training_unread_count'], 0)
+        self.assertEqual(page.context['all_notifications_unread_count'], 0)
 
     def test_another_users_notification_is_not_openable_or_marked_read(self):
         schedule = self.make_schedule()

@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
   {% if tour_bootstrap %}{% include 'accounts/tour_styles.html' %}{% endif %}
   <link rel="stylesheet" href="{% static 'css/app.css' %}?v=dashboard-maintenance-2&rev=maintenance-controls-2">
+  <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=notifications-1">
   {% block head %}{% endblock %}
 </head>
 <body data-idle-timeout-seconds="900" data-maintenance-status-url="{% url 'maintenance:status' %}">
@@ -42,8 +43,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Participants</span>
           </a>
-          <a class="sidebar-link" href="{% url 'game:training-schedules' %}">Schedule training</a>
         </li>
+        <li><a class="sidebar-link{% if active_section == 'participants' %} is-active{% endif %}" href="{% url 'game:training-schedules' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3"/></svg><span>Schedule training</span></a></li>
         <li>
           <a class="sidebar-link{% if active_section == 'library' %} is-active{% endif %}" href="{% url 'admin:learn_learningpath_changelist' %}" data-tour="admin-library"{% if active_section == 'library' %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/></svg>
@@ -85,6 +86,8 @@
       <div class="topbar-greeting" data-display-name="{{ request.user.get_full_name|default:request.user.username|default:'Admin' }}">
         {% if active_section == 'reports' %}
           <h1 class="visually-hidden">Reports</h1>
+        {% elif active_section == 'notifications' %}
+          <h1>Notifications</h1>
         {% else %}
           <p class="eyebrow">Workspace overview</p>
           <h1 data-greeting>Good morning, Admin</h1>
@@ -106,10 +109,9 @@
           </button>
           <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
             <h2>Notifications{% if all_notifications_unread_count %} ({{ all_notifications_unread_count }}){% endif %}</h2>
-            {% for notification in maintenance_notifications %}<p>{{ notification.get_event_display }}: {{ notification.window.title }} ({{ notification.created_at }})</p>{% empty %}<p>No notifications.</p>{% endfor %}
-            {% for notification in training_notifications %}<div>{% if notification.cancelled_at or not notification.schedule %}<p>{{ notification.title }}: {{ notification.training_name }}</p>{% else %}<form method="post" action="{% url 'game:notification-open' notification.pk %}">{% csrf_token %}<button type="submit">{{ notification.title }}: {{ notification.training_name }}</button></form>{% endif %}</div>{% empty %}{% if not maintenance_notifications %}<p>No notifications.</p>{% endif %}{% endfor %}
+            {% if latest_notifications %}{% include 'game/_notification_rows.html' with notification_items=latest_notifications notification_dropdown=True %}{% else %}<p class="notification-empty">You’re all caught up.</p>{% endif %}
             <a href="{% url 'game:notifications' %}">View all notifications</a>
-            {% if all_notifications_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button type="submit">Mark all as read</button></form>{% endif %}
+            {% if all_notifications_unread_count %}<form method="post" action="{% url 'maintenance:notifications-read' %}">{% csrf_token %}<button class="notification-action-button" type="submit">Mark all as read</button></form>{% endif %}
           </section>
         </div>
 
