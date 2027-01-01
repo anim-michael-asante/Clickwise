@@ -10,6 +10,8 @@ def main():
     # mode for local use, while preserving an explicitly configured value.
     if sys.argv[1:2] == ['runserver']:
         os.environ.setdefault('DJANGO_DEBUG', 'true')
+        if len(sys.argv) == 2:
+            sys.argv.append('localhost:8000')
 
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
     try:
