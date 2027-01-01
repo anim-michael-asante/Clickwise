@@ -1,7 +1,30 @@
+import os
+import sys
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+
+import manage
+
+
+class RunserverConfigurationTests(TestCase):
+    def test_runserver_forces_development_mode(self):
+        with (
+            patch.dict(os.environ, {'DJANGO_DEBUG': 'false'}),
+            patch.object(sys, 'argv', ['manage.py', 'runserver']),
+            patch('django.core.management.execute_from_command_line') as execute,
+        ):
+            manage.main()
+
+            self.assertEqual(os.environ['DJANGO_DEBUG'], 'true')
+            execute.assert_called_once_with([
+                'manage.py',
+                'runserver',
+                'localhost:8000',
+            ])
 
 
 class SecurityConfigurationTests(TestCase):

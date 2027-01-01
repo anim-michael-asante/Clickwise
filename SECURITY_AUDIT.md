@@ -1,26 +1,30 @@
 # Clickwise Security Audit
 
 **Date:** 2027-01-01  
-**Scope:** Local source review and local Django test/check commands only. No real accounts, external targets, email services, or production systems were used. No secrets or database contents were read or printed. No application code or schema was changed.
+**Scope:** Local source review and Django tests using the temporary SQLite test database. No real accounts, external application targets, email services, or production systems were used. No secrets or personal database contents were read or printed. No application code or schema was changed during this audit. The working tree already contained edits to `manage.py` and `config/tests.py`; they were preserved and included in the baseline.
 
 ## Scan results
 
 | Check | Result |
 |---|---|
-| `python manage.py test` | **Passed:** 145 tests, temporary SQLite test database, 60.571 seconds. Django test system check reported no issues. |
-| `python manage.py check --deploy` | **Passed with no warnings** using `DEBUG=false`, synthetic local-only secret, localhost allowed hosts, loopback Redis URL, and a non-routable example sender configuration. No connection to Redis or SMTP was made. |
-| `bandit -r accounts config game learn` | **Not run:** `bandit` is not installed/on PATH. |
-| `pip-audit -r requirements.txt` | **Not run:** `pip-audit` is not installed/on PATH. Dependency advisories are therefore unverified in this audit. |
-| Semgrep (Django, Python, OWASP Top 10, secrets) | **Not run:** `semgrep` is not installed/on PATH. |
+| `git status --short --branch` | Branch `security/audit-2027-01-01`. At baseline, `manage.py` and `config/tests.py` had pre-existing working-tree edits; neither was modified during this audit. |
+| Python / Django | Shell-default interpreter: Python 3.13.4, Django 6.1.3. Project venv: `G:\Clickwise\venv\Scripts\python.exe`, Python 3.13.4, Django 6.1.4. `requirements.txt` pins Django 6.1.4. The venv matches the reported server version; docs match neither venv nor requirements. |
+| `python manage.py check` | **Passed** in the project venv, no issues. |
+| `python manage.py test` | **Passed:** 146 tests, temporary SQLite test database, 57.086 seconds. Django test system check reported no issues. |
+| `python manage.py check --deploy` | **Passed with no warnings** in the project venv using `DEBUG=false`, a synthetic local-only secret, localhost allowed hosts, loopback Redis URL, and a non-routable example sender configuration. No connection to Redis or SMTP was made. |
+| `bandit -r accounts config game learn reports maintenance` | **No result:** Bandit 1.9.4 is installed in the venv, but its Windows launcher exited with status 1 and no output; invoking the Python entry point did not complete. No findings or pass are claimed. |
+| `pip-audit -r requirements.txt` | **Passed:** pip-audit 2.10.1 found no known vulnerabilities in the resolved dependency tree. The first sandboxed attempt failed during pip resolution; the completed run used the approved advisory lookup. |
+| Semgrep (Django, Python, OWASP Top 10, secrets) | **Failed before scanning:** Semgrep 1.189.0 is installed, but Windows certificate-store initialization failed (`CertOpenSystemStore returned NULL`). No findings or pass are claimed. |
 | Gitleaks working tree and Git history | **Not run:** `gitleaks` is not installed/on PATH. Secret scanning is unverified. |
 
-Missing tools were not installed because the audit rules prohibit adding dependencies without approval. No scanner is reported as passing.
+No scanner that failed to start is reported as passing. No scanner dependencies were added.
 
 ## Confirmed findings
 
 ### CW-01 — Workspace admin can claim an unassigned account and redirect its password reset
 
-- **Severity:** Medium — CVSS v3.1 **6.5** (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N`)
+- **Severity:** Medium — CVSS v3.1 **6.4** (`AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:N`)
+- **Disposition:** **CONFIRMED — affects local now.**
 - **CWE:** CWE-266 — Incorrect Privilege Assignment
 - **OWASP:** A01:2021 Broken Access Control
 - **Locations:** `game/forms.py:82-96` (global unassigned-account queryset); `game/views.py:921-946` (tenant admin attaches selected account); `game/forms.py:153-168` (email edit and save); `game/views.py:1436-1480` (tenant-scoped edit route); `accounts/views.py:123-160` (password reset sent to account email).
@@ -34,6 +38,7 @@ Missing tools were not installed because the audit rules prohibit adding depende
 ### CW-02 — Concurrent submissions can overwrite a completed lab result
 
 - **Severity:** Medium — CVSS v3.1 **4.3** (`AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N`)
+- **Disposition:** **SUSPECTED — must fix before deployment** to a database with concurrent writers; not reproduced with local SQLite.
 - **CWE:** CWE-362 — Concurrent Execution using Shared Resource with Improper Synchronization
 - **OWASP:** A04:2021 Insecure Design
 - **Location:** `learn/views.py:374-415`.
@@ -44,7 +49,8 @@ Missing tools were not installed because the audit rules prohibit adding depende
 
 ### CW-03 — Maintenance enforcement fails open when its state lookup raises
 
-- **Severity:** Low — CVSS v3.1 **3.7** (`AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L`)
+- **Severity:** Low — CVSS v3.1 **4.1** (`AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L`)
+- **Disposition:** **CONFIRMED — affects local now if maintenance state lookup fails.**
 - **CWE:** CWE-636 — Not Failing Securely (Failing Open)
 - **OWASP:** A05:2021 Security Misconfiguration
 - **Location:** `maintenance/middleware.py:18-25`.
@@ -56,6 +62,7 @@ Missing tools were not installed because the audit rules prohibit adding depende
 ### CW-04 — Lab submission throttling is non-atomic
 
 - **Severity:** Low — CVSS v3.1 **3.1** (`AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:L`)
+- **Disposition:** **CONFIRMED — affects local now** for concurrent lab submission requests; join-code requests have no throttle.
 - **CWE:** CWE-362 — Concurrent Execution using Shared Resource with Improper Synchronization
 - **OWASP:** A04:2021 Insecure Design
 - **Location:** `learn/views.py:377-382`.
@@ -78,12 +85,16 @@ Missing tools were not installed because the audit rules prohibit adding depende
 
 ## Documentation discrepancies
 
+- `documentation.md` lists Django 6.1.3. `requirements.txt` pins 6.1.4 and the project venv runs 6.1.4. The shell-default Python outside the venv is 6.1.3.
 - `documentation.md` says sign-up creates an account and signs the user in; the current signup view returns the generic sign-in prompt without authenticating the new account.
-- `documentation.md`’s Known Limitations section says report charts/tables, PDF export, and demo report data are not implemented, while those routes, templates, and services are present in this checkout.
-- `documentation.md` describes report and app behavior but does not mention the account-claim path in CW-01 or the fail-open maintenance-state behavior in CW-03.
+- `documentation.md` says the participant flow for joining a team by code is not implemented; the current participant view, POST route, and join form are implemented.
+- The Overview describes a simulated credential-form interaction as existing behavior. No simulated credential form, submission endpoint, or attempt model was found. Current lab forms submit only verdict/red-flag choices; credentials are not collected.
+- The Known Limitations section says report charts/tables, PDF export, and demo report data are not implemented, while those routes, templates, services, and the debug-only command are present in this checkout. This also conflicts with the Build Phase Log’s statement that Reports pass 2 is complete.
+- The docs describe per-IP login lockout, while Axes is configured with both `ip_address` and `username` lockout parameters. Axes treats these as separate lockout keys, so the docs omit the username-based threshold as well.
+- The docs do not mention the account-claim path in CW-01, the maintenance fail-open behavior in CW-03, or the non-atomic lab submission throttle in CW-04.
 
 Documentation edits are deferred to Phase 2, after approval, as requested.
 
 ## Limits
 
-This is a local source audit, not a production penetration test. Scanner coverage is absent because the tools are unavailable. PostgreSQL concurrency, real reverse-proxy behavior, production Redis, SMTP delivery, deployment logs, and Git-history secret scanning remain unverified. No fixes were made in Phase 1.
+This is a local source audit, not a production penetration test. Bandit did not complete, Semgrep failed during certificate initialization, and Gitleaks is unavailable. Pip-audit completed successfully. PostgreSQL concurrency, reverse-proxy behavior, production Redis, SMTP delivery, deployment logs, and Git-history secret scanning remain unverified. No fixes were made in Phase 1.

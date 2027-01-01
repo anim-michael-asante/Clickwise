@@ -6,10 +6,9 @@ import sys
 
 def main():
     """Run administrative tasks."""
-    # `runserver` is Django's local development server. Default it to debug
-    # mode for local use, while preserving an explicitly configured value.
+    # `runserver` is a local development server, so always use development settings.
     if sys.argv[1:2] == ['runserver']:
-        os.environ.setdefault('DJANGO_DEBUG', 'true')
+        os.environ['DJANGO_DEBUG'] = 'true'
         if len(sys.argv) == 2:
             sys.argv.append('localhost:8000')
 
